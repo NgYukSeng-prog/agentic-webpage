@@ -729,6 +729,7 @@
     'shopee-results': 'Shopee Price Radar — LiteWork',
     topup: 'Top Up Credits — LiteWork',
     about: 'About Us — LiteWork',
+    contact: 'Contact Us · LiteWork',
     configure: 'Configure Your Worker — LiteWork',
     'scraper-results': 'Lead Scraper Results — LiteWork',
     'invoice-results': 'Invoice Results — LiteWork',
@@ -3104,6 +3105,7 @@
     'plans',
     'topup',
     'about',
+    'contact',
     'configure',
     'scraper-results',
     'invoice-results',
@@ -3182,6 +3184,9 @@
       if (window.LWAccountPage && typeof window.LWAccountPage.mount === 'function') {
         window.LWAccountPage.mount();
       }
+    }
+    if (route === 'contact' && window.LWContactPage && typeof window.LWContactPage.mount === 'function') {
+      window.LWContactPage.mount();
     }
     if (route === 'plans') renderHistory();
     if (route === 'topup') renderTopup();
