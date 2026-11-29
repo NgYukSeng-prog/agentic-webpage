@@ -345,16 +345,19 @@
       '<h2 class="modal-title" id="modalTitle">' + esc(AGENT_NAME) + '</h2>' +
       '<p class="modal-sub">Compare master artwork with supplier proofs / shelf photos · ' +
       '5 credits (1–5 photos) · 8 credits (6–10 photos)</p>' +
-      '<div class="calc-card modal-calc"><div class="calc-grid">' +
-      '<div class="calc-cell"><span class="calc-label">Available</span>' +
-      '<span class="calc-value" id="pqcAvailable">— Credits</span></div>' +
-      '<div class="calc-cell"><span class="calc-label">Photos selected</span>' +
-      '<span class="calc-value" id="pqcPhotoCount">0 / ' + MAX_PHOTOS + '</span></div>' +
-      '<div class="calc-cell"><span class="calc-label">Inspection focus</span>' +
-      '<span class="calc-value" id="pqcFocusCount">' + FOCUS.length + ' checks</span></div>' +
-      '<div class="calc-cell calc-cell-total"><span class="calc-label">Total cost</span>' +
+      '<div class="calc-card modal-calc calc-strip"><div class="calc-grid">' +
+      '<div class="calc-cell calc-cell-cost"><span class="calc-label">Cost</span>' +
       '<span class="calc-value" id="pqcCost">0 Credits</span>' +
-      '<span class="calc-sub" id="pqcAfterRun"></span></div>' +
+      '<span class="calc-sub" id="pqcCostSub">1–5 photos · 5 credits</span></div>' +
+      '<div class="calc-cell"><span class="calc-label">Photos</span>' +
+      '<span class="calc-value" id="pqcPhotoCount">0 / ' + MAX_PHOTOS + '</span>' +
+      '<span class="calc-sub">Max ' + MAX_PHOTOS + ' photos</span></div>' +
+      '<div class="calc-cell"><span class="calc-label">Delivery</span>' +
+      '<span class="calc-value">Instant .xlsx</span>' +
+      '<span class="calc-sub" id="pqcFocusCount">' + FOCUS.length + ' checks</span></div>' +
+      '<div class="calc-cell calc-cell-balance"><span class="calc-label">Your balance</span>' +
+      '<span class="calc-value" id="pqcAvailable">— Credits</span>' +
+      '<span class="calc-sub" id="pqcAfterRun">After this run: —</span></div>' +
       '</div></div>' +
       '<form class="invoice-form" id="pqcForm" novalidate>' +
       '<div class="modal-section"><h3>1. Reference master artwork</h3>' +
@@ -556,11 +559,24 @@
     setText('#pqcFocusCount', focus.length + ' check' + (focus.length === 1 ? '' : 's'));
     setText('#pqcCost', cost + ' Credits');
     setText(
-      '#pqcAfterRun',
-      availableCredits === null || !count
-        ? ''
-        : 'After run: ' + Math.max(0, availableCredits - cost) + ' credits'
+      '#pqcCostSub',
+      (count <= 5 ? '1–5 photos · 5 credits' : '6–10 photos · 8 credits')
     );
+
+    var pqcBalEl = $('#pqcAfterRun');
+    if (pqcBalEl) {
+      if (availableCredits === null) {
+        pqcBalEl.textContent = 'After this run: —';
+        pqcBalEl.classList.remove('is-short');
+      } else if (availableCredits < cost) {
+        pqcBalEl.textContent = 'Insufficient — Top Up needed';
+        pqcBalEl.classList.add('is-short');
+      } else {
+        pqcBalEl.textContent =
+          'After this run: ' + Math.max(0, availableCredits - cost) + ' Credits';
+        pqcBalEl.classList.remove('is-short');
+      }
+    }
 
     var shortfall = availableCredits !== null && count ? cost - availableCredits : 0;
     setShortfall(

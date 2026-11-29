@@ -356,16 +356,19 @@
       '<h2 class="modal-title" id="modalTitle">' + esc(AGENT_NAME) + '</h2>' +
       '<p class="modal-sub">Turn recordings into a side-by-side comparison Excel · ' +
       '5 credits (1–5 files) · 10 credits (6–10 files)</p>' +
-      '<div class="calc-card modal-calc"><div class="calc-grid">' +
-      '<div class="calc-cell"><span class="calc-label">Available</span>' +
-      '<span class="calc-value" id="audAvailable">— Credits</span></div>' +
-      '<div class="calc-cell"><span class="calc-label">Files selected</span>' +
-      '<span class="calc-value" id="audFileCount">0 / ' + MAX_FILES + '</span></div>' +
-      '<div class="calc-cell"><span class="calc-label">Tier</span>' +
-      '<span class="calc-value" id="audTier">No files</span></div>' +
-      '<div class="calc-cell calc-cell-total"><span class="calc-label">Total cost</span>' +
+      '<div class="calc-card modal-calc calc-strip"><div class="calc-grid">' +
+      '<div class="calc-cell calc-cell-cost"><span class="calc-label">Cost</span>' +
       '<span class="calc-value" id="audCost">0 Credits</span>' +
-      '<span class="calc-sub" id="audAfterRun"></span></div>' +
+      '<span class="calc-sub" id="audCostSub">1–5 files · 5 credits</span></div>' +
+      '<div class="calc-cell"><span class="calc-label">Files</span>' +
+      '<span class="calc-value" id="audFileCount">0 / ' + MAX_FILES + '</span>' +
+      '<span class="calc-sub">Max ' + MAX_FILES + ' recordings</span></div>' +
+      '<div class="calc-cell"><span class="calc-label">Delivery</span>' +
+      '<span class="calc-value">Instant .xlsx</span>' +
+      '<span class="calc-sub" id="audTier">No files</span></div>' +
+      '<div class="calc-cell calc-cell-balance"><span class="calc-label">Your balance</span>' +
+      '<span class="calc-value" id="audAvailable">— Credits</span>' +
+      '<span class="calc-sub" id="audAfterRun">After this run: —</span></div>' +
       '</div></div>' +
       '<form class="invoice-form" id="audioForm" novalidate>' +
       '<div class="modal-section"><h3>1. Choose template</h3>' +
@@ -489,11 +492,24 @@
     setText('#audTier', tierLabel(count));
     setText('#audCost', cost + ' Credits');
     setText(
-      '#audAfterRun',
-      availableCredits === null || !count
-        ? ''
-        : 'After run: ' + Math.max(0, availableCredits - cost) + ' credits'
+      '#audCostSub',
+      (count <= 5 ? '1–5 files · 5 credits' : '6–10 files · 10 credits')
     );
+
+    var audBalEl = $('#audAfterRun');
+    if (audBalEl) {
+      if (availableCredits === null) {
+        audBalEl.textContent = 'After this run: —';
+        audBalEl.classList.remove('is-short');
+      } else if (availableCredits < cost) {
+        audBalEl.textContent = 'Insufficient — Top Up needed';
+        audBalEl.classList.add('is-short');
+      } else {
+        audBalEl.textContent =
+          'After this run: ' + Math.max(0, availableCredits - cost) + ' Credits';
+        audBalEl.classList.remove('is-short');
+      }
+    }
 
     var shortfall = availableCredits !== null && count ? cost - availableCredits : 0;
     setShortfall(

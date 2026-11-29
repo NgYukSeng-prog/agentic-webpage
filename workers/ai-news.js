@@ -395,20 +395,20 @@
     return (
       '<h2 class="modal-title" id="modalTitle">' + esc(AGENT_NAME) + '</h2>' +
       '<p class="modal-sub">Daily 5-day AI & automation news brief · 07:00 MYT · Reddit, Hacker News, YouTube, AI news & public X / web</p>' +
-      '<div class="calc-card modal-calc ain-calc"><div class="calc-grid">' +
-      '<div class="calc-cell"><span class="calc-label">Available</span>' +
-      '<span class="calc-value" id="ainAvailable">' +
-      (availableCredits === null ? '—' : availableCredits) + ' Credits</span></div>' +
+      '<div class="calc-card modal-calc calc-strip ain-calc"><div class="calc-grid">' +
+      '<div class="calc-cell calc-cell-cost"><span class="calc-label">Cost</span>' +
+      '<span class="calc-value" id="ainCost">' + plan.credits + ' Credits</span>' +
+      '<span class="calc-sub" id="ainCostSub">' + plan.items + ' news / day · 5 days</span></div>' +
       '<div class="calc-cell"><span class="calc-label">Keywords</span>' +
       '<span class="calc-value" id="ainKeywordCount">' + selectedKeywords.length + ' / ' + MAX_KEYWORDS + '</span>' +
       '<span class="calc-sub">1–6 keywords</span></div>' +
-      '<div class="calc-cell"><span class="calc-label">Cost</span>' +
-      '<span class="calc-value" id="ainCost">' + plan.credits + ' Credits</span>' +
-      '<span class="calc-sub">' + plan.items + ' news / day · 5 days</span></div>' +
-      '<div class="calc-cell calc-cell-total"><span class="calc-label">After Run</span>' +
-      '<span class="calc-value" id="ainAfterRun">' +
-      (availableCredits === null ? '—' : Math.max(0, availableCredits - plan.credits)) + ' Credits</span>' +
-      '<span class="calc-sub" id="ainAfterRunNote">Balance after this brief</span></div>' +
+      '<div class="calc-cell"><span class="calc-label">Duration</span>' +
+      '<span class="calc-value">5 Days</span>' +
+      '<span class="calc-sub">07:00 MYT daily</span></div>' +
+      '<div class="calc-cell calc-cell-balance"><span class="calc-label">Your balance</span>' +
+      '<span class="calc-value" id="ainAvailable">' +
+      (availableCredits === null ? '—' : availableCredits) + ' Credits</span>' +
+      '<span class="calc-sub" id="ainAfterRunNote">After this run: —</span></div>' +
       '</div></div>' +
       '<form class="ain-form" id="ainForm" novalidate>' +
       '<div class="modal-section"><h3>1. Keywords to track</h3>' +
@@ -641,19 +641,21 @@
     if (keywordCount) keywordCount.textContent = selectedKeywords.length + ' / ' + MAX_KEYWORDS;
     var cost = $('#ainCost');
     if (cost) cost.textContent = plan.credits + ' Credits';
-    var afterRun = $('#ainAfterRun');
-    if (afterRun) {
-      afterRun.textContent =
-        availableCredits === null
-          ? '—'
-          : Math.max(0, availableCredits - plan.credits) + ' Credits';
-    }
+    var costSub = $('#ainCostSub');
+    if (costSub) costSub.textContent = plan.items + ' news / day · 5 days';
     var note = $('#ainAfterRunNote');
     if (note) {
-      note.textContent =
-        availableCredits === null
-          ? 'Balance after this brief'
-          : 'Balance after this brief (' + plan.credits + ' credits spent)';
+      if (availableCredits === null) {
+        note.textContent = 'After this run: —';
+        note.classList.remove('is-short');
+      } else if (availableCredits < plan.credits) {
+        note.textContent = 'Insufficient — Top Up needed';
+        note.classList.add('is-short');
+      } else {
+        note.textContent =
+          'After this run: ' + Math.max(0, availableCredits - plan.credits) + ' Credits';
+        note.classList.remove('is-short');
+      }
     }
 
     if (availableCredits !== null) {

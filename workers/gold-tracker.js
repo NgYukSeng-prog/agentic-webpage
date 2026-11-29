@@ -331,17 +331,21 @@
     return (
       '<h2 class="modal-title" id="modalTitle">' + esc(AGENT_NAME) + '</h2>' +
       '<p class="modal-sub">Daily 07:00 MYT email · 24K & 916 prices per gram · grounded news bullets</p>' +
-      '<div class="calc-card modal-calc"><div class="calc-grid">' +
-      '<div class="calc-cell"><span class="calc-label">Available</span>' +
-      '<span class="calc-value" id="goldAvailable">' +
-      (availableCredits === null ? '—' : availableCredits) + ' Credits</span></div>' +
-      '<div class="calc-cell"><span class="calc-label">Markets</span>' +
-      '<span class="calc-value" id="goldMarketCount">' + selectedCountries.length + ' / 4</span></div>' +
-      '<div class="calc-cell"><span class="calc-label">Duration</span>' +
-      '<span class="calc-value" id="goldDurationValue">' + durationFor(durationDays).label + '</span></div>' +
-      '<div class="calc-cell calc-cell-total"><span class="calc-label">Total cost</span>' +
+      '<div class="calc-card modal-calc calc-strip"><div class="calc-grid">' +
+      '<div class="calc-cell calc-cell-cost"><span class="calc-label">Cost</span>' +
       '<span class="calc-value" id="goldCost">' + durationFor(durationDays).credits + ' Credits</span>' +
-      '<span class="calc-sub" id="goldRemaining"></span></div>' +
+      '<span class="calc-sub" id="goldCostSub">' + selectedCountries.length + ' markets · ' +
+      durationDays + ' days</span></div>' +
+      '<div class="calc-cell"><span class="calc-label">Markets</span>' +
+      '<span class="calc-value" id="goldMarketCount">' + selectedCountries.length + ' / 4</span>' +
+      '<span class="calc-sub">1–4 markets</span></div>' +
+      '<div class="calc-cell"><span class="calc-label">Duration</span>' +
+      '<span class="calc-value" id="goldDurationValue">' + durationFor(durationDays).label + '</span>' +
+      '<span class="calc-sub">07:00 MYT daily</span></div>' +
+      '<div class="calc-cell calc-cell-balance"><span class="calc-label">Your balance</span>' +
+      '<span class="calc-value" id="goldAvailable">' +
+      (availableCredits === null ? '—' : availableCredits) + ' Credits</span>' +
+      '<span class="calc-sub" id="goldRemaining">After this run: —</span></div>' +
       '</div></div>' +
       '<form class="gold-form" id="goldForm" novalidate>' +
       '<div class="modal-section"><h3>Markets to track</h3>' +
@@ -465,13 +469,26 @@
     if (durationValue) durationValue.textContent = duration.label;
     if (cost) cost.textContent = duration.credits + ' Credits';
 
+    var goldCostSub = $('#goldCostSub');
+    if (goldCostSub) {
+      goldCostSub.textContent =
+        selectedCountries.length + ' markets · ' + durationDays + ' days';
+    }
+
     var remainingEl = $('#goldRemaining');
     if (remainingEl) {
-      remainingEl.textContent =
-        availableCredits === null
-          ? ''
-          : 'Remaining after activation: ' +
-            Math.max(0, availableCredits - duration.credits) + ' credits';
+      if (availableCredits === null) {
+        remainingEl.textContent = 'After this run: —';
+        remainingEl.classList.remove('is-short');
+      } else if (availableCredits < duration.credits) {
+        remainingEl.textContent = 'Insufficient — Top Up needed';
+        remainingEl.classList.add('is-short');
+      } else {
+        remainingEl.textContent =
+          'After this run: ' +
+          Math.max(0, availableCredits - duration.credits) + ' Credits';
+        remainingEl.classList.remove('is-short');
+      }
     }
 
     if (availableCredits !== null) {

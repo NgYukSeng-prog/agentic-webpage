@@ -381,16 +381,19 @@
       '<h2 class="modal-title" id="modalTitle">' + esc(AGENT_NAME) + '</h2>' +
       '<p class="modal-sub">Daily effective-price tracking after public vouchers · ' +
       '5 credits (1–3 links) · 10 credits (4–8 links) · ' + DAYS + ' days</p>' +
-      '<div class="calc-card modal-calc"><div class="calc-grid">' +
-      '<div class="calc-cell"><span class="calc-label">Available</span>' +
-      '<span class="calc-value" id="shpAvailable">— Credits</span></div>' +
-      '<div class="calc-cell"><span class="calc-label">Products</span>' +
-      '<span class="calc-value" id="shpItemCount">1 / ' + MAX_ITEMS + '</span></div>' +
-      '<div class="calc-cell"><span class="calc-label">Drop threshold</span>' +
-      '<span class="calc-value" id="shpThresholdValue">' + threshold + '% below median</span></div>' +
-      '<div class="calc-cell calc-cell-total"><span class="calc-label">Total cost</span>' +
+      '<div class="calc-card modal-calc calc-strip"><div class="calc-grid">' +
+      '<div class="calc-cell calc-cell-cost"><span class="calc-label">Cost</span>' +
       '<span class="calc-value" id="shpCost">5 Credits</span>' +
-      '<span class="calc-sub" id="shpAfterRun"></span></div>' +
+      '<span class="calc-sub" id="shpCostSub">1–3 links · ' + DAYS + ' days</span></div>' +
+      '<div class="calc-cell"><span class="calc-label">Products</span>' +
+      '<span class="calc-value" id="shpItemCount">1 / ' + MAX_ITEMS + '</span>' +
+      '<span class="calc-sub">Max ' + MAX_ITEMS + ' Shopee links</span></div>' +
+      '<div class="calc-cell"><span class="calc-label">Duration</span>' +
+      '<span class="calc-value">' + DAYS + ' Days</span>' +
+      '<span class="calc-sub" id="shpThresholdValue">' + threshold + '% below median</span></div>' +
+      '<div class="calc-cell calc-cell-balance"><span class="calc-label">Your balance</span>' +
+      '<span class="calc-value" id="shpAvailable">— Credits</span>' +
+      '<span class="calc-sub" id="shpAfterRun">After this run: —</span></div>' +
       '</div></div>' +
       '<form class="invoice-form" id="shopeeForm" novalidate>' +
       '<div class="modal-section"><h3>1. Shopee products</h3>' +
@@ -491,11 +494,25 @@
     setText('#shpThresholdValue', threshold + '% below median');
     setText('#shpCost', cost + ' Credits');
     setText(
-      '#shpAfterRun',
-      availableCredits === null
-        ? ''
-        : 'After run: ' + Math.max(0, availableCredits - cost) + ' credits'
+      '#shpCostSub',
+      (count <= 3 ? '1–3 links · 5 credits' : '4–8 links · 10 credits') +
+        ' · ' + DAYS + ' days'
     );
+
+    var shpBalEl = $('#shpAfterRun');
+    if (shpBalEl) {
+      if (availableCredits === null) {
+        shpBalEl.textContent = 'After this run: —';
+        shpBalEl.classList.remove('is-short');
+      } else if (availableCredits < cost) {
+        shpBalEl.textContent = 'Insufficient — Top Up needed';
+        shpBalEl.classList.add('is-short');
+      } else {
+        shpBalEl.textContent =
+          'After this run: ' + Math.max(0, availableCredits - cost) + ' Credits';
+        shpBalEl.classList.remove('is-short');
+      }
+    }
 
     var shortfall = availableCredits !== null ? cost - availableCredits : 0;
     setShortfall(

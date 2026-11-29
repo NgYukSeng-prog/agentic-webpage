@@ -6573,16 +6573,19 @@
         '<a class="btn btn-primary btn-sm" href="#topup">Top up credits</a>' +
         '</div>' +
         '<div id="configureBody">' +
-        '<div class="calc-card modal-calc"><div class="calc-grid">' +
-        '<div class="calc-cell"><span class="calc-label">Available</span>' +
-        '<span class="calc-value" id="calcAvailable">0 Credits</span></div>' +
-        '<div class="calc-cell"><span class="calc-label">Selected</span>' +
-        '<span class="calc-value" id="calcSelected">0</span></div>' +
-        '<div class="calc-cell"><span class="calc-label">Duration</span>' +
-        '<span class="calc-value" id="calcDuration">' + TRADING_DAYS + ' Trading Days</span></div>' +
-        '<div class="calc-cell calc-cell-total"><span class="calc-label">Total cost</span>' +
+        '<div class="calc-card modal-calc calc-strip"><div class="calc-grid">' +
+        '<div class="calc-cell calc-cell-cost"><span class="calc-label">Cost</span>' +
         '<span class="calc-value" id="calcCost">' + CREDITS_PER_STOCK + ' Credits</span>' +
-        '<span class="calc-sub" id="calcRemaining"></span></div>' +
+        '<span class="calc-sub">' + CREDITS_PER_STOCK + ' credits / stock · ' + TRADING_DAYS + ' trading days</span></div>' +
+        '<div class="calc-cell"><span class="calc-label">Stocks</span>' +
+        '<span class="calc-value" id="calcSelected">0</span>' +
+        '<span class="calc-sub">Tap tickers to add</span></div>' +
+        '<div class="calc-cell"><span class="calc-label">Duration</span>' +
+        '<span class="calc-value" id="calcDuration">' + TRADING_DAYS + ' Trading Days</span>' +
+        '<span class="calc-sub">07:00 MYT · Mon–Fri</span></div>' +
+        '<div class="calc-cell calc-cell-balance"><span class="calc-label">Your balance</span>' +
+        '<span class="calc-value" id="calcAvailable">0 Credits</span>' +
+        '<span class="calc-sub" id="calcBalanceSub"></span></div>' +
         '</div></div>' +
         '<div class="modal-section"><h3>1. Select stocks</h3>' +
         '<span class="pill-note" id="stockQuotePill"></span></div>' +
@@ -6690,8 +6693,8 @@
 
     setText('#calcAvailable', state.credits + ' Credits');
     setText('#calcSelected', String(selectedStocks.length));
-    setText('#calcDuration', TRADING_DAYS + ' Trading Days (Mon–Fri)');
-    setText('#calcRemaining', 'Remaining after activation: ' + remaining + ' credits');
+    setText('#calcDuration', TRADING_DAYS + ' Trading Days');
+    paintBalanceSub('#calcBalanceSub', cost);
 
     /* Pulse the total when the user adds/removes a ticker. */
     const costEl = $('#calcCost');
@@ -7137,6 +7140,23 @@
       lastFocused.focus();
     }
     lastFocused = null;
+  }
+
+  /* v79 — one canonical COST → SCOPE → DURATION → YOUR BALANCE strip.
+     Paints the small subtitle under YOUR BALANCE so the remaining balance is
+     never mistaken for the price. */
+  function paintBalanceSub(selector, cost) {
+    const el = $(selector);
+    if (!el) return;
+    const shortfall = Math.round(Number(cost) || 0) - Number(state.credits || 0);
+    if (shortfall > 0) {
+      el.textContent = 'Insufficient — Top Up needed';
+      el.classList.add('is-short');
+    } else {
+      el.textContent = 'After this run: ' +
+        Math.max(0, Number(state.credits || 0) - (Number(cost) || 0)) + ' Credits';
+      el.classList.remove('is-short');
+    }
   }
 
   function toast(message, tone) {
@@ -9213,6 +9233,28 @@
     const targetValue = $('#scraperTargetValue');
     if (targetValue) targetValue.textContent = String(quote.target);
 
+    const termCount = $('#scraperTermCount');
+    if (termCount) termCount.textContent = quote.filled + ' / ' + LEAD_MAX_TERMS;
+
+    const costSub = $('#scraperCostSub');
+    if (costSub) {
+      costSub.textContent =
+        quote.creditsPerTerm + ' credit' + (quote.creditsPerTerm === 1 ? '' : 's') +
+        ' / ' + quote.leadsPerTerm + ' leads';
+    }
+
+    const leadsSub = $('#scraperLeadsSub');
+    if (leadsSub) {
+      leadsSub.textContent = quote.filled
+        ? quote.filled + ' term' + (quote.filled === 1 ? '' : 's') + ' × ' +
+          quote.leadsPerTerm + ' leads'
+        : 'Up to 500 leads';
+    }
+
+    const balEl = $('#scraperBalance');
+    if (balEl) balEl.textContent = state.credits + ' Credits';
+    paintBalanceSub('#scraperBalanceSub', quote.required);
+
     const total = $('#scraperCreditTotal');
     if (total) {
       if (lastScraperRequired !== null && lastScraperRequired !== quote.required) {
@@ -9334,12 +9376,21 @@
         ' search terms</h3>' +
         '<button type="button" class="btn btn-ghost btn-sm" id="fillTermsBtn">Fill Sample Search Terms</button></div>' +
         '<div class="term-grid">' + terms.join('') + '</div>' +
-        '<div class="scraper-quote">' +
-        '<div class="scraper-quote-cell"><span class="quote-label">Target leads</span>' +
-        '<strong class="quote-value" id="scraperTargetValue">0</strong></div>' +
-        '<div class="scraper-quote-cell"><span class="quote-label">Total cost</span>' +
-        '<strong class="quote-value modal-credit-total is-zero" id="scraperCreditTotal">0 credits</strong></div>' +
-        '</div>' +
+        '<div class="calc-card modal-calc calc-strip"><div class="calc-grid">' +
+        '<div class="calc-cell calc-cell-cost"><span class="calc-label">Cost</span>' +
+        '<strong class="calc-value" id="scraperCreditTotal">0 credits</strong>' +
+        '<span class="calc-sub" id="scraperCostSub">' + LEAD_CREDITS_PER_TERM +
+        ' credits / ' + LEAD_LEADS_PER_TERM + ' leads</span></div>' +
+        '<div class="calc-cell"><span class="calc-label">Terms</span>' +
+        '<span class="calc-value" id="scraperTermCount">0 / ' + LEAD_MAX_TERMS + '</span>' +
+        '<span class="calc-sub">Max ' + LEAD_MAX_TERMS + ' search terms</span></div>' +
+        '<div class="calc-cell"><span class="calc-label">Target leads</span>' +
+        '<span class="calc-value" id="scraperTargetValue">0</span>' +
+        '<span class="calc-sub" id="scraperLeadsSub">Up to 500 leads</span></div>' +
+        '<div class="calc-cell calc-cell-balance"><span class="calc-label">Your balance</span>' +
+        '<span class="calc-value" id="scraperBalance">' + state.credits + ' Credits</span>' +
+        '<span class="calc-sub" id="scraperBalanceSub"></span></div>' +
+        '</div></div>' +
         '<p class="pill-note" id="scraperQuotePill">Enter at least 1 search term (' +
         LEAD_LEADS_PER_TERM + ' leads · ' + LEAD_CREDITS_PER_TERM + ' credits each)</p>' +
         '<div class="modal-section"><h3>Excel columns</h3>' +
@@ -10690,6 +10741,7 @@
       costEl.textContent = quote.credits + ' Credits';
       costEl.classList.toggle('is-zero', quote.credits === 0);
     }
+    paintBalanceSub('#invBalanceSub', quote.credits);
 
     const btn = $('#invoiceStartBtn');
     if (btn) {
@@ -10754,15 +10806,19 @@
     openModal(
       '<h2 class="modal-title" id="modalTitle">Invoice OCR Agent</h2>' +
       '<p class="modal-sub">Batch PDF, e-Invoice, Word/Excel & Clean Scan → Accounting Excel (MY & SG Ready) · 5 credits for 1–5 files · 10 credits for 6–15 files</p>' +
-      '<div class="calc-card modal-calc"><div class="calc-grid">' +
-      '<div class="calc-cell"><span class="calc-label">Available</span>' +
-      '<span class="calc-value" id="invAvailable">' + state.credits + ' Credits</span></div>' +
-      '<div class="calc-cell"><span class="calc-label">Files selected</span>' +
-      '<span class="calc-value" id="invFileCount">0 / ' + INV_TIER_2_MAX + '</span></div>' +
-      '<div class="calc-cell"><span class="calc-label">Tier</span>' +
-      '<span class="calc-value" id="invTier">No files</span></div>' +
-      '<div class="calc-cell calc-cell-total"><span class="calc-label">Total cost</span>' +
-      '<span class="calc-value" id="invCost">0 Credits</span></div>' +
+      '<div class="calc-card modal-calc calc-strip"><div class="calc-grid">' +
+      '<div class="calc-cell calc-cell-cost"><span class="calc-label">Cost</span>' +
+      '<span class="calc-value" id="invCost">0 Credits</span>' +
+      '<span class="calc-sub" id="invTier">No files</span></div>' +
+      '<div class="calc-cell"><span class="calc-label">Files</span>' +
+      '<span class="calc-value" id="invFileCount">0 / ' + INV_TIER_2_MAX + '</span>' +
+      '<span class="calc-sub">Max ' + INV_TIER_2_MAX + ' files</span></div>' +
+      '<div class="calc-cell"><span class="calc-label">Delivery</span>' +
+      '<span class="calc-value">Instant .xlsx</span>' +
+      '<span class="calc-sub">Accounting Excel + email</span></div>' +
+      '<div class="calc-cell calc-cell-balance"><span class="calc-label">Your balance</span>' +
+      '<span class="calc-value" id="invAvailable">' + state.credits + ' Credits</span>' +
+      '<span class="calc-sub" id="invBalanceSub"></span></div>' +
       '</div></div>' +
       '<form class="invoice-form" id="invoiceForm" novalidate>' +
       '<div class="field"><label for="invoiceEmail">Delivery email</label>' +
@@ -12255,6 +12311,7 @@
 
     const costEl = $('#leCost');
     if (costEl) costEl.textContent = quote.credits + ' Credits';
+    paintBalanceSub('#leBalanceSub', quote.credits);
 
     const shortfall = quote.credits - state.credits;
     const shortEl = $('#enricherShortfall');
@@ -12297,15 +12354,19 @@
     openModal(
       '<h2 class="modal-title" id="modalTitle">Website & Email Lead Enricher</h2>' +
       '<p class="modal-sub">Add verified emails, live MX checks, WhatsApp, socials and AI openers to your list · 5 credits (1–50 sites) · 10 credits (51–150) · 15 credits (151–300)</p>' +
-      '<div class="calc-card modal-calc modal-calc-dark"><div class="calc-grid">' +
-      '<div class="calc-cell"><span class="calc-label">Available</span>' +
-      '<span class="calc-value" id="leAvailable">' + state.credits + ' Credits</span></div>' +
+      '<div class="calc-card modal-calc calc-strip"><div class="calc-grid">' +
+      '<div class="calc-cell calc-cell-cost"><span class="calc-label">Cost</span>' +
+      '<span class="calc-value" id="leCost">0 Credits</span>' +
+      '<span class="calc-sub is-zero" id="leTier">No sites</span></div>' +
       '<div class="calc-cell"><span class="calc-label">Websites</span>' +
-      '<span class="calc-value is-zero" id="leSiteCount">0</span></div>' +
-      '<div class="calc-cell"><span class="calc-label">Tier</span>' +
-      '<span class="calc-value is-zero" id="leTier">No sites</span></div>' +
-      '<div class="calc-cell calc-cell-total"><span class="calc-label">Total cost</span>' +
-      '<span class="calc-value" id="leCost">0 Credits</span></div>' +
+      '<span class="calc-value is-zero" id="leSiteCount">0</span>' +
+      '<span class="calc-sub">Max 300 sites</span></div>' +
+      '<div class="calc-cell"><span class="calc-label">Delivery</span>' +
+      '<span class="calc-value">Email + .xlsx</span>' +
+      '<span class="calc-sub">10 extra columns</span></div>' +
+      '<div class="calc-cell calc-cell-balance"><span class="calc-label">Your balance</span>' +
+      '<span class="calc-value" id="leAvailable">' + state.credits + ' Credits</span>' +
+      '<span class="calc-sub" id="leBalanceSub"></span></div>' +
       '</div></div>' +
       '<form class="invoice-form" id="enricherForm" novalidate>' +
       '<div class="field"><label for="enricherEmail">Delivery email</label>' +
@@ -13385,6 +13446,7 @@
 
     const costEl = $('#rwCost');
     if (costEl) costEl.textContent = quote.credits + ' Credits';
+    paintBalanceSub('#rwBalanceSub', quote.credits);
 
     const shortfall = quote.credits - state.credits;
     const shortEl = $('#reviewShortfall');
@@ -13454,15 +13516,19 @@
     openModal(
       '<h2 class="modal-title" id="modalTitle">Competitor Review Miner</h2>' +
       '<p class="modal-sub">Mine 1–5 competitors\' Google reviews into an Executive Battlecard · 5 credits (1–3 competitors) · 8 credits (4–5 competitors)</p>' +
-      '<div class="calc-card modal-calc modal-calc-dark"><div class="calc-grid">' +
-      '<div class="calc-cell"><span class="calc-label">Available</span>' +
-      '<span class="calc-value" id="rwAvailable">' + state.credits + ' Credits</span></div>' +
+      '<div class="calc-card modal-calc calc-strip"><div class="calc-grid">' +
+      '<div class="calc-cell calc-cell-cost"><span class="calc-label">Cost</span>' +
+      '<span class="calc-value" id="rwCost">0 Credits</span>' +
+      '<span class="calc-sub is-zero" id="rwTier">No competitors</span></div>' +
       '<div class="calc-cell"><span class="calc-label">Competitors</span>' +
-      '<span class="calc-value is-zero" id="rwCompetitorCount">0</span></div>' +
-      '<div class="calc-cell"><span class="calc-label">Tier</span>' +
-      '<span class="calc-value is-zero" id="rwTier">No competitors</span></div>' +
-      '<div class="calc-cell calc-cell-total"><span class="calc-label">Total cost</span>' +
-      '<span class="calc-value" id="rwCost">0 Credits</span></div>' +
+      '<span class="calc-value is-zero" id="rwCompetitorCount">0</span>' +
+      '<span class="calc-sub">Max 5 competitors</span></div>' +
+      '<div class="calc-cell"><span class="calc-label">Delivery</span>' +
+      '<span class="calc-value">Battlecard .xlsx</span>' +
+      '<span class="calc-sub">3 sheets + email</span></div>' +
+      '<div class="calc-cell calc-cell-balance"><span class="calc-label">Your balance</span>' +
+      '<span class="calc-value" id="rwAvailable">' + state.credits + ' Credits</span>' +
+      '<span class="calc-sub" id="rwBalanceSub"></span></div>' +
       '</div></div>' +
       '<form class="invoice-form" id="reviewForm" novalidate>' +
       '<div class="field"><label for="reviewEmail">Delivery email</label>' +
@@ -14505,6 +14571,7 @@
 
     const costEl = $('#propCost');
     if (costEl) costEl.textContent = credits + ' Credits';
+    paintBalanceSub('#propBalanceSub', credits);
 
     const durationEl = $('#propDurationCalc');
     if (durationEl) durationEl.textContent = propDuration + ' Days';
@@ -14559,15 +14626,19 @@
     openModal(
       '<h2 class="modal-title" id="modalTitle">Property Deal Sniper (MY & SG)</h2>' +
       '<p class="modal-sub">Runs an instant market baseline Excel today, then watches MY & SG portals every morning at 08:00 MYT — emailing you only when a brand-new unit drops below market median.</p>' +
-      '<div class="calc-card modal-calc modal-calc-dark"><div class="calc-grid">' +
-      '<div class="calc-cell"><span class="calc-label">Available</span>' +
-      '<span class="calc-value" id="propAvailable">' + state.credits + ' Credits</span></div>' +
-      '<div class="calc-cell"><span class="calc-label">Duration</span>' +
-      '<span class="calc-value" id="propDurationCalc">' + PROP_DAYS + ' Days</span></div>' +
+      '<div class="calc-card modal-calc calc-strip"><div class="calc-grid">' +
+      '<div class="calc-cell calc-cell-cost"><span class="calc-label">Cost</span>' +
+      '<span class="calc-value" id="propCost">' + PROP_CREDITS + ' Credits</span>' +
+      '<span class="calc-sub">7 days = 5 · 14 days = 8 credits</span></div>' +
       '<div class="calc-cell"><span class="calc-label">Alert</span>' +
-      '<span class="calc-value" id="propAlertCalc">≥10% Below</span></div>' +
-      '<div class="calc-cell calc-cell-total"><span class="calc-label">Total cost</span>' +
-      '<span class="calc-value" id="propCost">' + PROP_CREDITS + ' Credits</span></div>' +
+      '<span class="calc-value" id="propAlertCalc">≥10% Below</span>' +
+      '<span class="calc-sub">Below-market median</span></div>' +
+      '<div class="calc-cell"><span class="calc-label">Duration</span>' +
+      '<span class="calc-value" id="propDurationCalc">' + PROP_DAYS + ' Days</span>' +
+      '<span class="calc-sub">08:00 MYT daily + Day-0 baseline</span></div>' +
+      '<div class="calc-cell calc-cell-balance"><span class="calc-label">Your balance</span>' +
+      '<span class="calc-value" id="propAvailable">' + state.credits + ' Credits</span>' +
+      '<span class="calc-sub" id="propBalanceSub"></span></div>' +
       '</div></div>' +
       '<form class="invoice-form" id="propertyForm" novalidate>' +
       '<div class="field"><label for="propEmail">Delivery email</label>' +
@@ -14952,6 +15023,7 @@
 
     const totalEl = $('#ctCost');
     if (totalEl) totalEl.textContent = CT_CREDITS + ' Credits';
+    paintBalanceSub('#ctBalanceSub', CT_CREDITS);
 
     const addBtn = $('#ctAddBtn');
     if (addBtn) {
@@ -15037,15 +15109,19 @@
       '<p class="modal-sub">Monitor up to ' + CT_MAX_URLS +
       ' competitor pages for real price, promo or copy changes · ' +
       CT_CREDITS + ' credits / ' + CT_DAYS + ' days</p>' +
-      '<div class="calc-card modal-calc modal-calc-dark"><div class="calc-grid">' +
-      '<div class="calc-cell"><span class="calc-label">Available</span>' +
-      '<span class="calc-value" id="ctAvailable">' + state.credits + ' Credits</span></div>' +
+      '<div class="calc-card modal-calc calc-strip"><div class="calc-grid">' +
+      '<div class="calc-cell calc-cell-cost"><span class="calc-label">Cost</span>' +
+      '<span class="calc-value" id="ctCost">' + CT_CREDITS + ' Credits</span>' +
+      '<span class="calc-sub">Flat ' + CT_CREDITS + ' credits / ' + CT_DAYS + ' days</span></div>' +
       '<div class="calc-cell"><span class="calc-label">URLs</span>' +
-      '<span class="calc-value is-zero" id="ctUrlCount">0 / ' + CT_MAX_URLS + '</span></div>' +
+      '<span class="calc-value is-zero" id="ctUrlCount">0 / ' + CT_MAX_URLS + '</span>' +
+      '<span class="calc-sub">Max ' + CT_MAX_URLS + ' pages</span></div>' +
       '<div class="calc-cell"><span class="calc-label">Duration</span>' +
-      '<span class="calc-value">' + CT_DAYS + ' Days</span></div>' +
-      '<div class="calc-cell calc-cell-total"><span class="calc-label">Total cost</span>' +
-      '<span class="calc-value" id="ctCost">' + CT_CREDITS + ' Credits</span></div>' +
+      '<span class="calc-value">' + CT_DAYS + ' Days</span>' +
+      '<span class="calc-sub">Daily change check · email alerts</span></div>' +
+      '<div class="calc-cell calc-cell-balance"><span class="calc-label">Your balance</span>' +
+      '<span class="calc-value" id="ctAvailable">' + state.credits + ' Credits</span>' +
+      '<span class="calc-sub" id="ctBalanceSub"></span></div>' +
       '</div></div>' +
       '<form class="invoice-form" id="trackerForm" novalidate>' +
       '<div class="field"><label for="ctEmail">Delivery email</label>' +
@@ -15297,6 +15373,7 @@
 
     const totalEl = $('#wdgCost');
     if (totalEl) totalEl.textContent = totalCredits + ' Credits';
+    paintBalanceSub('#wdgBalanceSub', totalCredits);
 
     const addBtn = $('#wdgAddBtn');
     if (addBtn) {
@@ -15382,15 +15459,19 @@
       '<h2 class="modal-title" id="modalTitle">Website Uptime, SSL &amp; Broken-Link Watchdog</h2>' +
       '<p class="modal-sub">Daily monitoring for up to ' + WDG_MAX_URLS +
       ' live websites · ' + WDG_CREDITS_PER_SITE + ' credits per site / ' + WDG_DAYS + ' days</p>' +
-      '<div class="calc-card modal-calc modal-calc-dark"><div class="calc-grid">' +
-      '<div class="calc-cell"><span class="calc-label">Available</span>' +
-      '<span class="calc-value" id="wdgAvailable">' + state.credits + ' Credits</span></div>' +
+      '<div class="calc-card modal-calc calc-strip"><div class="calc-grid">' +
+      '<div class="calc-cell calc-cell-cost"><span class="calc-label">Cost</span>' +
+      '<span class="calc-value" id="wdgCost">' + WDG_CREDITS_PER_SITE + ' Credits</span>' +
+      '<span class="calc-sub">' + WDG_CREDITS_PER_SITE + ' credits per site / ' + WDG_DAYS + ' days</span></div>' +
       '<div class="calc-cell"><span class="calc-label">Sites</span>' +
-      '<span class="calc-value is-zero" id="wdgSiteCount">0 / ' + WDG_MAX_URLS + '</span></div>' +
+      '<span class="calc-value is-zero" id="wdgSiteCount">0 / ' + WDG_MAX_URLS + '</span>' +
+      '<span class="calc-sub">Max ' + WDG_MAX_URLS + ' websites</span></div>' +
       '<div class="calc-cell"><span class="calc-label">Duration</span>' +
-      '<span class="calc-value">' + WDG_DAYS + ' Days</span></div>' +
-      '<div class="calc-cell calc-cell-total"><span class="calc-label">Total cost</span>' +
-      '<span class="calc-value" id="wdgCost">' + WDG_CREDITS_PER_SITE + ' Credits</span></div>' +
+      '<span class="calc-value">' + WDG_DAYS + ' Days</span>' +
+      '<span class="calc-sub">Daily 06:00 MYT · email report</span></div>' +
+      '<div class="calc-cell calc-cell-balance"><span class="calc-label">Your balance</span>' +
+      '<span class="calc-value" id="wdgAvailable">' + state.credits + ' Credits</span>' +
+      '<span class="calc-sub" id="wdgBalanceSub"></span></div>' +
       '</div></div>' +
       '<form class="invoice-form" id="watchdogForm" novalidate>' +
       '<div class="modal-section"><h3>Websites to monitor</h3>' +

@@ -353,16 +353,19 @@
       '<h2 class="modal-title" id="modalTitle">' + esc(AGENT_NAME) + '</h2>' +
       '<p class="modal-sub">12-month Dividend Calendar (.xlsx) · ' + DIV_DAYS +
       '-day radar · Ex-Date email alerts</p>' +
-      '<div class="calc-card modal-calc"><div class="calc-grid">' +
-      '<div class="calc-cell"><span class="calc-label">Available</span>' +
-      '<span class="calc-value" id="divAvailableValue">— Credits</span></div>' +
-      '<div class="calc-cell"><span class="calc-label">Selected</span>' +
-      '<span class="calc-value" id="divSelectedValue">0</span></div>' +
-      '<div class="calc-cell"><span class="calc-label">Duration</span>' +
-      '<span class="calc-value">' + DIV_DAYS + ' Days</span></div>' +
-      '<div class="calc-cell calc-cell-total"><span class="calc-label">Total cost</span>' +
+      '<div class="calc-card modal-calc calc-strip"><div class="calc-grid">' +
+      '<div class="calc-cell calc-cell-cost"><span class="calc-label">Cost</span>' +
       '<span class="calc-value" id="divCostValue">' + cost + ' Credits</span>' +
-      '<span class="calc-sub" id="divRemainingValue"></span></div>' +
+      '<span class="calc-sub" id="divCostSub">1–5 stocks · 5 credits</span></div>' +
+      '<div class="calc-cell"><span class="calc-label">Stocks</span>' +
+      '<span class="calc-value" id="divSelectedValue">0</span>' +
+      '<span class="calc-sub">Max ' + DIV_MAX_STOCKS + ' stocks</span></div>' +
+      '<div class="calc-cell"><span class="calc-label">Duration</span>' +
+      '<span class="calc-value">' + DIV_DAYS + ' Days</span>' +
+      '<span class="calc-sub">12-month .xlsx · Ex-Date alerts</span></div>' +
+      '<div class="calc-cell calc-cell-balance"><span class="calc-label">Your balance</span>' +
+      '<span class="calc-value" id="divAvailableValue">— Credits</span>' +
+      '<span class="calc-sub" id="divRemainingValue">After this run: —</span></div>' +
       '</div></div>' +
       '<form class="gold-form" id="dividendForm" novalidate>' +
       '<div class="modal-section"><h3>1. Select stocks</h3>' +
@@ -521,13 +524,26 @@
     );
     setText('#divSelectedValue', String(count));
     setText('#divCostValue', cost + ' Credits');
+    setText(
+      '#divCostSub',
+      (count <= 5 ? '1–5 stocks · 5 credits' : '6–15 stocks · 10 credits')
+    );
 
     var remaining =
       availableCredits === null ? null : Math.max(0, availableCredits - cost);
-    setText(
-      '#divRemainingValue',
-      remaining === null ? '' : 'Remaining after activation: ' + remaining + ' credits'
-    );
+    var divBalEl = $('#divRemainingValue');
+    if (divBalEl) {
+      if (remaining === null) {
+        divBalEl.textContent = 'After this run: —';
+        divBalEl.classList.remove('is-short');
+      } else if (availableCredits < cost) {
+        divBalEl.textContent = 'Insufficient — Top Up needed';
+        divBalEl.classList.add('is-short');
+      } else {
+        divBalEl.textContent = 'After this run: ' + remaining + ' Credits';
+        divBalEl.classList.remove('is-short');
+      }
+    }
 
     var startBtn = $('#divStartBtn');
     if (startBtn && !inFlight) {
