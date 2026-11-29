@@ -5502,10 +5502,6 @@ table.leads-table {
   height: 12px;
 }
 
-.credit-suffix {
-  display: none;
-}
-
 .google-slot {
   display: flex;
   flex-direction: column;
@@ -14382,7 +14378,12 @@ body.is-authed #homeTemplate3 .t3-btn-guest {
 /* ======================================================================
    43. HEADER STYLE 2 — clean Linear/Vercel three-column header
    ====================================================================== */
+body[data-header="header2"] {
+  overflow-x: hidden;
+}
+
 body[data-header="header2"] .navbar {
+  width: 100vw;
   height: 64px;
   background: rgba(9, 13, 26, 0.8);
   -webkit-backdrop-filter: blur(16px) saturate(150%);
@@ -14446,14 +14447,6 @@ body[data-header="header2"] .user-credit-badge strong {
   font-weight: 600;
 }
 
-body[data-header="header2"] .credit-label {
-  display: none;
-}
-
-body[data-header="header2"] .credit-suffix {
-  display: inline;
-}
-
 body[data-header="header2"] .user-chevron {
   margin-left: 0;
   color: #94a3b8;
@@ -14465,10 +14458,10 @@ body[data-header="header2"] .user-chevron {
     grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
     align-items: center;
     width: 100%;
-    max-width: 1280px;
+    max-width: none;
     height: 64px;
     margin: 0 auto;
-    padding: 0 24px;
+    padding: 0 28px;
     gap: 0;
   }
 
@@ -14566,24 +14559,106 @@ body[data-header="header2"] .user-chevron {
   }
 }
 
-@media (min-width: 901px) and (max-width: 1100px) {
+@media (min-width: 901px) and (max-width: 1200px) {
   body[data-header="header2"] .nav-links {
     gap: 0;
   }
 
   body[data-header="header2"] .nav-links a.nav-link {
-    --h2-link-pad: 8px;
-    font-size: 13px;
+    --h2-link-pad: 5px;
+    font-size: 12px;
   }
 
-  body[data-header="header2"] .user-meta,
-  body[data-header="header2"] .user-meta strong {
-    max-width: 64px;
+  body[data-header="header2"] .nav-actions {
+    gap: 8px;
+  }
+}
+
+@media (min-width: 901px) and (max-width: 1100px) {
+  body[data-header="header2"] .user-meta {
+    display: none;
   }
 }
 
 @media (min-width: 901px) and (max-width: 1000px) {
-  body[data-header="header2"] .user-meta {
-    display: none;
+  body[data-header="header2"] .nav-actions {
+    gap: 6px;
+  }
+
+  body[data-header="header2"] .navbar .nav-cta {
+    padding: 0 12px;
+  }
+}
+
+/* ======================================================================
+   44. CONTACT STYLE 2 — balanced two-column layout
+   ====================================================================== */
+body[data-contact-style="contact2"] .contact-fields {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+
+body[data-contact-style="contact2"] .contact-topic-row {
+  gap: 8px;
+}
+
+body[data-contact-style="contact2"] .contact-form-card {
+  display: flex;
+  flex-direction: column;
+}
+
+body[data-contact-style="contact2"] #contactForm {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 16px;
+}
+
+body[data-contact-style="contact2"] .contact-message-field {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+}
+
+body[data-contact-style="contact2"] .contact-message-field textarea {
+  flex: 1 1 auto;
+  min-height: 220px;
+  padding: 14px 16px;
+  border-radius: 12px;
+  line-height: 1.6;
+  resize: vertical;
+}
+
+body[data-contact-style="contact2"] .contact-submit {
+  margin-top: auto;
+}
+
+body[data-contact-style="contact2"] .contact-page input.is-locked,
+body[data-contact-style="contact2"] .contact-page input.is-locked:disabled {
+  background: #f1f5f9;
+  border-color: #e2e8f0;
+  color: #64748b;
+}
+
+@media (min-width: 860px) {
+  body[data-contact-style="contact2"] .contact-grid {
+    grid-template-columns: 1fr 1.25fr;
+    gap: 28px;
+    align-items: stretch;
+  }
+
+  body[data-contact-style="contact2"] .contact-info,
+  body[data-contact-style="contact2"] .contact-form-card {
+    height: 100%;
+  }
+}
+
+@media (max-width: 640px) {
+  body[data-contact-style="contact2"] .contact-fields {
+    grid-template-columns: 1fr;
+  }
+
+  body[data-contact-style="contact2"] .contact-message-field textarea {
+    min-height: 160px;
   }
 }

@@ -71,6 +71,10 @@ window.CONFIG = {
      Linear/Vercel-style three-column header. One-line switch. */
   HEADER_STYLE: 'header2',
 
+  /* Contact page layout: 'contact1' = saved current layout,
+     'contact2' = upgraded balanced two-column layout. */
+  CONTACT_STYLE: 'contact2',
+
   /* --- Billing / credit checkout ---------------------------------------- */
   BILLING_CHECKOUT_URL: 'https://n8n.20.205.96.122.sslip.io/webhook/billing/create-checkout',
   /* Manual top-up fallback while online card/bank checkout is onboarding. */

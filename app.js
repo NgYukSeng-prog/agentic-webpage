@@ -15816,6 +15816,7 @@
 
   function init() {
     document.body.dataset.header = CFG.HEADER_STYLE || 'header2';
+    document.body.dataset.contactStyle = CFG.CONTACT_STYLE || 'contact2';
 
     const year = $('#year');
     if (year) year.textContent = String(new Date().getFullYear());

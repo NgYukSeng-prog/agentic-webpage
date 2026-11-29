@@ -51,24 +51,48 @@
     return checked ? checked.value : 'other';
   }
 
+  function applyEmailLock(user) {
+    var emailEl = $('#contactEmail');
+    if (!emailEl) return;
+
+    var signedIn = !!(
+      user &&
+      user.email &&
+      typeof LW.isLoggedIn === 'function' &&
+      LW.isLoggedIn()
+    );
+
+    if (signedIn) {
+      emailEl.value = user.email;
+      emailEl.disabled = true;
+      emailEl.setAttribute('tabindex', '-1');
+      emailEl.setAttribute('aria-label', 'Your email (locked to your account)');
+      emailEl.classList.add('is-locked');
+    } else {
+      emailEl.disabled = false;
+      emailEl.removeAttribute('tabindex');
+      emailEl.removeAttribute('aria-label');
+      emailEl.classList.remove('is-locked');
+    }
+  }
+
   function syncPrefill(force) {
     var user = LW.user;
-    if (!user) return;
-
     var nameEl = $('#contactName');
     var emailEl = $('#contactEmail');
-    var name =
-      user.name ||
-      (LW.displayUserName ? LW.displayUserName(user) : '') ||
-      '';
-    var email = user.email || '';
 
-    if (nameEl && (force || !nameEl.value.trim()) && name) {
-      nameEl.value = name;
+    if (user) {
+      var name =
+        user.name ||
+        (LW.displayUserName ? LW.displayUserName(user) : '') ||
+        '';
+      if (nameEl && (force || !nameEl.value.trim()) && name) {
+        nameEl.value = name;
+      }
+      if (emailEl && user.email) emailEl.value = user.email;
     }
-    if (emailEl && (force || !emailEl.value.trim()) && email) {
-      emailEl.value = email;
-    }
+
+    applyEmailLock(user);
   }
 
   function setBusy(value) {
