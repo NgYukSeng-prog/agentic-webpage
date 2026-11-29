@@ -721,7 +721,7 @@
 
   const TITLES = {
     home: 'LiteWork — Your Low-Cost AI Workforce',
-    agents: 'AI Agents — 13 Live Workers, One Credit Wallet',
+    agents: 'AI Agents — 14 Live Workers, One Credit Wallet',
     account: 'Account Settings · LiteWork',
     plans: 'My Activity · LiteWork',
     'audio-results': 'Audio-to-Intel — LiteWork',
@@ -739,6 +739,7 @@
     'watchdog-results': 'Website Watchdog Report — LiteWork',
     'dividend-results': 'Dividend & Ex-Date Radar — LiteWork',
     'gold-results': 'Gold Price & News Brief — LiteWork',
+    'ai-news-results': 'AI News Agent — LiteWork',
     success: 'Subscription Confirmed — LiteWork'
   };
 
@@ -3115,6 +3116,7 @@
     'watchdog-results',
     'dividend-results',
     'gold-results',
+    'ai-news-results',
     'audio-results',
     'packaging-results',
     'shopee-results',
@@ -3149,7 +3151,8 @@
         route === 'property-results' ||
         route === 'watchdog-results' ||
         route === 'dividend-results' ||
-        route === 'gold-results';
+        route === 'gold-results' ||
+        route === 'ai-news-results';
       const active = r === route || (agentRoutes && r === 'agents');
       link.classList.toggle('is-active', active);
       if (active) link.setAttribute('aria-current', 'page');
@@ -3199,6 +3202,7 @@
     if (route === 'watchdog-results') renderWatchdogResults();
     if (route === 'dividend-results' && window.renderDividendResults) window.renderDividendResults();
     if (route === 'gold-results' && window.renderGoldResults) window.renderGoldResults();
+    if (route === 'ai-news-results' && window.renderAiNewsResults) window.renderAiNewsResults();
     if (route === 'audio-results' && window.renderAudioIntelResults) window.renderAudioIntelResults();
     if (route === 'packaging-results' && window.renderPackagingQcResults) window.renderPackagingQcResults();
     if (route === 'shopee-results' && window.renderShopeeResults) window.renderShopeeResults();
@@ -5958,6 +5962,7 @@
         };
         const dividendRadarList = safeList('dividend_radar');
         const goldTrackerList = safeList('gold_tracker');
+        const socialRadarList = safeList('social_radar');
         const audioIntelList = safeList('audio_intel');
         const packagingQcList = safeList('packaging_qc');
         const shopeeRadarList = safeList('shopee_radar');
@@ -5995,6 +6000,14 @@
             console.warn('[LiteWork] Packaging QC history render failed:', packErr);
           }
         }
+
+        /* Worker #14 (AI News Agent) renders its own history pane too. */
+        safeHistorySection('ainews', function () {
+          if (typeof window.renderAiNewsHistory !== 'function') return;
+          window.renderAiNewsHistory(
+            socialRadarList.length ? { social_radar: socialRadarList } : body
+          );
+        });
 
         /* Worker #13 (Shopee Price & Deal Drop Radar) renders its own pane. */
         if (window.renderShopeeHistory) {

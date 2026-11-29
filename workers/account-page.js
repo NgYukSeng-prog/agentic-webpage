@@ -165,7 +165,11 @@
     { name: 'Gold Price & News Brief', keys: ['gold_tracker'] },
     { name: 'Audio-to-Intel', keys: ['audio_intel'] },
     { name: 'Packaging & Shelf QC', keys: ['packaging_qc'] },
-    { name: 'Shopee Price Radar', keys: ['shopee_radar'] }
+    { name: 'Shopee Price Radar', keys: ['shopee_radar'] },
+    {
+      name: 'AI News Agent',
+      keys: ['social_radar', 'social_radars', 'ai_news', 'ai_news_jobs']
+    }
   ];
 
   var state = {
@@ -550,7 +554,13 @@
     packaging: 'Packaging & Shelf QC',
     packaging_qc: 'Packaging & Shelf QC',
     shopee: 'Shopee Price Radar',
-    shopee_radar: 'Shopee Price Radar'
+    shopee_radar: 'Shopee Price Radar',
+    ainews: 'AI News Agent',
+    ai_news: 'AI News Agent',
+    ai_news_agent: 'AI News Agent',
+    social: 'AI News Agent',
+    social_radar: 'AI News Agent',
+    social_radars: 'AI News Agent'
   };
 
   function stringValue(value) {

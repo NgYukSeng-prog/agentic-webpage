@@ -14797,3 +14797,356 @@ body[data-contact-style="contact2"] .contact-page input.is-locked:disabled {
     min-height: 160px;
   }
 }
+
+/* ======================================================================
+   45. AI NEWS AGENT (AIN-0001) — modal chips/choices + results/news cards
+   Reuses the canonical modal shell (.calc-card.modal-calc), chips
+   (.gold-chip), choice cards (.gold-duration), result panels (.job-card,
+   .scraper-grid, .summary-grid.compact) and history cards (.hist-card).
+   ====================================================================== */
+
+/* --- Modal: keyword + source chips ------------------------------------ */
+.ain-chips {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.ain-chip {
+  overflow: visible;
+  align-items: center;
+  white-space: normal;
+  text-align: left;
+}
+
+.ain-chip .ain-chip-tick {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  padding: 0;
+  border-radius: 5px;
+  border: 1px solid #cbd5e1;
+  background: #ffffff;
+  color: transparent;
+  font-size: 11px;
+  font-weight: 900;
+  line-height: 1;
+  overflow: visible;
+  box-sizing: border-box;
+}
+
+.ain-chip.is-active .ain-chip-tick {
+  border-color: #4338ca;
+  background: #4338ca;
+  color: #ffffff;
+}
+
+.ain-custom-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.ain-custom-row input {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: 12px 14px;
+  border-radius: 12px;
+  border: 1.5px solid var(--slate-200, #e2e8f0);
+  background: var(--slate-50, #f8fafc);
+  color: #0f172a;
+  font-family: inherit;
+  font-size: 16px;
+  -webkit-user-select: text;
+  user-select: text;
+}
+
+.ain-custom-row input::placeholder {
+  color: #94a3b8;
+}
+
+.ain-custom-row input:focus {
+  outline: none;
+  background: #fff;
+  border-color: var(--indigo, #6366f1);
+  box-shadow: var(--ring, 0 0 0 3px rgba(99, 102, 241, 0.18));
+}
+
+.ain-custom-row .btn {
+  flex: 0 0 auto;
+  white-space: nowrap;
+}
+
+/* High-contrast credit bar: Available / Cost / After Run all read #0f172a */
+.ain-calc .calc-value,
+.ain-calc .calc-cell-total .calc-value {
+  color: #0f172a;
+}
+
+/* --- Modal: daily volume choice cards --------------------------------- */
+.ain-choice.is-active {
+  border-color: var(--indigo, #6366f1);
+  background: #eef2ff;
+  box-shadow: inset 0 0 0 1px rgba(99, 102, 241, 0.45);
+}
+
+.ain-choice.is-active span {
+  color: #4338ca;
+}
+
+/* --- Results: status ring card ---------------------------------------- */
+#view-ai-news-results .ain-status-card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
+  background: linear-gradient(160deg, #f8fafc, #eef2ff);
+  border: 1px solid #dbeafe;
+}
+
+.ain-ring-wrap {
+  width: 132px;
+  height: 132px;
+  max-width: 100%;
+  margin: 4px auto 0;
+}
+
+.ain-ring {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.ain-ring-track {
+  fill: none;
+  stroke: #e2e8f0;
+  stroke-width: 10;
+}
+
+.ain-ring-fill {
+  fill: none;
+  stroke: #22c55e;
+  stroke-width: 10;
+  stroke-linecap: round;
+  transition: stroke-dashoffset 0.45s ease, stroke 0.3s ease;
+}
+
+.ain-ring-label {
+  font-size: 22px;
+  font-weight: 800;
+  fill: #0f172a;
+  font-family: inherit;
+}
+
+.ain-ring-sub {
+  font-size: 11px;
+  font-weight: 650;
+  fill: #64748b;
+  font-family: inherit;
+}
+
+.ain-status-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 100%;
+}
+
+.ain-status-copy h2 {
+  margin: 0;
+  font-size: 1.12rem;
+  color: #0f172a;
+  letter-spacing: -0.01em;
+}
+
+.ain-status-copy p {
+  margin: 0;
+  font-size: 0.84rem;
+  line-height: 1.5;
+  color: #475569;
+}
+
+/* High-contrast ghost button on the light status card */
+#view-ai-news-results .ain-status-card .btn-ghost,
+.btn-ghost.ain-restart {
+  margin-top: 6px;
+  color: #0f172a;
+  background: #ffffff;
+  border: 1px solid #cbd5e1;
+  font-weight: 650;
+}
+
+#view-ai-news-results .ain-status-card .btn-ghost:hover,
+.btn-ghost.ain-restart:hover {
+  color: #0f172a;
+  background: #f1f5f9;
+  border-color: #94a3b8;
+}
+
+/* --- Results: news cards ---------------------------------------------- */
+.ain-news-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.ain-news-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 16px 18px;
+  border-radius: 16px;
+  border: 1px solid #e2e8f0;
+  background: #f8fafc;
+  min-width: 0;
+}
+
+.ain-news-top {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.ain-platform {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: #e2e8f0;
+  color: #334155;
+  font-size: 0.68rem;
+  font-weight: 750;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.ain-platform.is-reddit {
+  background: #fee2e2;
+  color: #b91c1c;
+}
+
+.ain-platform.is-hn {
+  background: #ffedd5;
+  color: #c2410c;
+}
+
+.ain-platform.is-youtube {
+  background: #fee2e2;
+  color: #dc2626;
+}
+
+.ain-platform.is-x {
+  background: #e2e8f0;
+  color: #0f172a;
+}
+
+.ain-platform.is-news {
+  background: #dbeafe;
+  color: #1d4ed8;
+}
+
+.ain-platform.is-web {
+  background: #e0f2fe;
+  color: #0369a1;
+}
+
+.ain-cat {
+  padding: 3px 9px;
+  border-radius: 999px;
+  border: 1px solid #e2e8f0;
+  background: #ffffff;
+  color: #475569;
+  font-size: 0.68rem;
+  font-weight: 700;
+}
+
+.ain-news-headline {
+  margin: 0;
+  font-size: 1rem;
+  line-height: 1.35;
+  letter-spacing: -0.01em;
+  color: #0f172a;
+}
+
+.ain-news-summary {
+  margin: 0;
+  font-size: 0.85rem;
+  line-height: 1.6;
+  color: #475569;
+}
+
+.ain-takeaway {
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 1px solid #dbeafe;
+  background: #eff6ff;
+}
+
+.ain-takeaway span {
+  display: block;
+  font-size: 0.64rem;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: #4338ca;
+  margin-bottom: 3px;
+}
+
+.ain-takeaway p {
+  margin: 0;
+  font-size: 0.82rem;
+  line-height: 1.5;
+  color: #1e293b;
+}
+
+.ain-source-link {
+  align-self: flex-start;
+  margin-top: 2px;
+  padding: 8px 0;
+  color: #4338ca;
+  font-size: 0.84rem;
+  font-weight: 750;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.ain-source-link:hover {
+  text-decoration: underline;
+}
+
+.ain-source-missing {
+  align-self: flex-start;
+  font-size: 0.78rem;
+  font-weight: 650;
+  color: #94a3b8;
+}
+
+.ain-news-card.ain-news-empty {
+  border-style: dashed;
+  background: #ffffff;
+}
+
+.ain-disclaimer {
+  margin-top: 14px;
+  color: var(--slate-500, #64748b);
+}
+
+@media (max-width: 900px) {
+  .ain-news-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 560px) {
+  .ain-chips,
+  .ain-sources {
+    grid-template-columns: 1fr;
+  }
+
+  .ain-news-card {
+    padding: 14px;
+  }
+}

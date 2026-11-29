@@ -653,6 +653,18 @@ window.CONFIG = {
   shopeeHistoryDownloadUrl:
     'https://n8n.20.205.96.122.sslip.io/webhook/download-shopee-history',
 
+  /* --- AI News Agent (14th live worker) -----------------------------------
+     Daily 5-day AI & automation news brief tracking Claude, Codex, Kimi,
+     Cowork, LLMs and automation chatter across Reddit, Hacker News, YouTube,
+     AI news and public X / web pages.
+        · 3 news items / day · 5 days = 5 credits (default)
+        · 5 news items / day · 5 days = 8 credits
+     1–6 keywords per brief. Implemented in workers/ai-news.js. */
+  AI_NEWS_AGENT_ID: 'social-radar',
+  AI_NEWS_AGENT_NAME: 'AI News Agent',
+  aiNewsStartUrl:
+    'https://n8n.20.205.96.122.sslip.io/webhook/social-radar-start',
+
   /* The 21 fixed MY/SG summary fields written to Sheet 1 of the .xlsx.
      Sheet 2 holds the itemized line items for every invoice. */
   INVOICE_OCR_COLUMNS: [
