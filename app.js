@@ -90,8 +90,10 @@
     CFG.AUTH_RESEND_OTP_URL || API_BASE + '/auth/resend-verification';
   const AUTH_CHANGE_PASSWORD_URL =
     CFG.AUTH_CHANGE_PASSWORD_URL || API_BASE + '/auth/change-password';
+  /* Legacy fallback only — the dedicated account page reads session counts
+     from /auth/me. Never point this at a nonexistent session-list route. */
   const AUTH_SESSIONS_URL =
-    CFG.AUTH_SESSIONS_URL || API_BASE + '/account/sessions';
+    CFG.AUTH_SESSIONS_URL || API_BASE + '/auth/me';
   const AUTH_LOGOUT_ALL_URL =
     CFG.AUTH_LOGOUT_ALL_URL || API_BASE + '/auth/logout-all';
   const DEVICE_FP_KEY = 'lw_device_fp';
@@ -720,6 +722,7 @@
   const TITLES = {
     home: 'LiteWork — Your Low-Cost AI Workforce',
     agents: 'AI Agents — 13 Live Workers, One Credit Wallet',
+    account: 'Account Settings · LiteWork',
     plans: 'My Activity · LiteWork',
     'audio-results': 'Audio-to-Intel — LiteWork',
     'packaging-results': 'Packaging & Shelf QC — LiteWork',
@@ -2680,7 +2683,30 @@
     loadAccountSessions();
   }
 
+  /* Account Settings is now a dedicated #account page rendered by
+     workers/account-page.js. All legacy entry points route there. */
+  function openAccountSettings() {
+    if (!auth.user && !auth.token) {
+      pendingGate = { action: 'account' };
+      openAuthModal('login', 'Log in to manage your account, security and activity.');
+      return;
+    }
+    if (currentRoute() === 'account') {
+      if (window.LWAccountPage && typeof window.LWAccountPage.mount === 'function') {
+        window.LWAccountPage.mount();
+      }
+      return;
+    }
+    window.location.hash = '#account';
+  }
+
   function openAccountModal() {
+    openAccountSettings();
+  }
+
+  /* Legacy floating Account Settings modal retained as dead code so this
+     routing change stays surgical. Nothing calls it now. */
+  function openAccountSettingsLegacy() {
     if (!auth.user) {
       pendingGate = { action: 'account' };
       openAuthModal('login', 'Log in to manage your account and avatar.');
@@ -3074,6 +3100,7 @@
   const ROUTES = [
     'home',
     'agents',
+    'account',
     'plans',
     'topup',
     'about',
@@ -3150,6 +3177,11 @@
         view.classList.toggle('is-active', view.getAttribute('data-view') === 'agents');
       });
       enterConfigure();
+    }
+    if (route === 'account') {
+      if (window.LWAccountPage && typeof window.LWAccountPage.mount === 'function') {
+        window.LWAccountPage.mount();
+      }
     }
     if (route === 'plans') renderHistory();
     if (route === 'topup') renderTopup();
@@ -7172,6 +7204,7 @@
     closeWallet();
     closeMobileNav();
     toast('Logged out. Your credits stay safe on the server.', 'info');
+    if (currentRoute() === 'account') window.location.hash = '#home';
   }
 
   function updateNextBrief() {
@@ -15819,6 +15852,9 @@
     get credits() {
       return state && state.credits;
     },
+    get user() {
+      return auth.user;
+    },
     STOCK_REGIONS: STOCK_REGIONS,
     API_BASE: API_BASE,
     TOKEN_KEY: TOKEN_KEY,
@@ -15827,6 +15863,12 @@
     authHeaders: authHeaders,
     apiFetch: apiFetch,
     escapeHtml: escapeHtml,
+    refreshSession: refreshSession,
+    avatarMarkup: avatarMarkup,
+    AVATARS: AVATARS,
+    displayUserName: displayUserName,
+    logoutUser: logoutUser,
+    getDeviceFingerprint: getDeviceFingerprint,
     openModal: openModal,
     closeModal: closeModal,
     openAuthModal: openAuthModal,
