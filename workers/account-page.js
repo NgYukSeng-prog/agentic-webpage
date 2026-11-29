@@ -1037,12 +1037,16 @@
       '          <strong class="account-display-name" id="accountDisplayNameValue">' +
       esc(name) +
       '</strong>' +
+      '        </div>' +
+      '        <div class="summary-action" id="accountNameAction">' +
       '          <button type="button" class="account-inline-edit" id="accountNameEdit">Edit</button>' +
       '        </div>' +
       '        <div class="summary-value account-name-edit" id="accountNameEditor" hidden>' +
       '          <input type="text" id="accountNameInput" maxlength="60" autocomplete="name" aria-label="Display name" value="' +
       esc(name) +
       '" />' +
+      '        </div>' +
+      '        <div class="summary-action account-name-edit-actions" id="accountNameEditActions" hidden>' +
       '          <button type="button" class="btn btn-primary btn-sm" id="accountNameSave">Save</button>' +
       '          <button type="button" class="btn btn-ghost btn-sm" id="accountNameCancel">Cancel</button>' +
       '        </div>' +
@@ -1054,6 +1058,8 @@
       '          <strong>' +
       esc(data.email || '—') +
       '</strong>' +
+      '        </div>' +
+      '        <div class="summary-action">' +
       verifiedBadge(data, true) +
       '        </div>' +
       '      </div>' +
@@ -1558,8 +1564,10 @@
 
   function bindProfileName() {
     var edit = $('#accountNameEdit');
+    var editAction = $('#accountNameAction');
     var display = $('#accountNameDisplay');
     var editor = $('#accountNameEditor');
+    var editorActions = $('#accountNameEditActions');
     var input = $('#accountNameInput');
     var save = $('#accountNameSave');
     var cancel = $('#accountNameCancel');
@@ -1569,13 +1577,17 @@
     function closeEditor() {
       editor.hidden = true;
       display.hidden = false;
+      if (editAction) editAction.hidden = false;
+      if (editorActions) editorActions.hidden = true;
       setError(errEl, '');
     }
 
     function openEditor() {
       input.value = state.data ? state.data.name || '' : '';
       display.hidden = true;
+      if (editAction) editAction.hidden = true;
       editor.hidden = false;
+      if (editorActions) editorActions.hidden = false;
       setError(errEl, '');
       input.focus();
       input.select();

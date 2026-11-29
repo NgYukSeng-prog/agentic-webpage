@@ -13518,6 +13518,114 @@ body.is-authed #homeTemplate3 .t3-btn-guest {
   max-width: 72%;
 }
 
+/* Profile details — label / value / action aligned in one grid. Scoped so the
+   shared .summary-row used by job-summary cards keeps its own layout. */
+.profile-summary-list .summary-row {
+  display: grid;
+  grid-template-columns: 140px minmax(0, 1fr) auto;
+  align-items: center;
+  justify-content: normal;
+  gap: 16px;
+  padding: 14px 18px;
+}
+
+.profile-summary-list .summary-label {
+  grid-column: 1;
+  flex: none;
+  text-align: left;
+}
+
+.profile-summary-list .summary-value {
+  grid-column: 2;
+  margin-left: 0;
+  justify-content: flex-start;
+  text-align: left;
+}
+
+.profile-summary-list .summary-value strong {
+  font-weight: 700;
+}
+
+.profile-summary-list .summary-value--email {
+  max-width: none;
+}
+
+.profile-summary-list .summary-action {
+  grid-column: 3;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+
+.profile-summary-list .summary-action[hidden],
+.profile-summary-list .summary-value[hidden] {
+  display: none !important;
+}
+
+.profile-summary-list .account-name-edit {
+  flex-wrap: nowrap;
+}
+
+.profile-summary-list .account-name-edit input {
+  width: 100%;
+  max-width: none;
+}
+
+.profile-summary-list .account-name-edit-actions .btn {
+  padding: 6px 10px;
+}
+
+@media (max-width: 520px) {
+  .profile-summary-list .summary-row {
+    grid-template-columns: 1fr auto;
+    column-gap: 16px;
+    row-gap: 4px;
+    align-items: center;
+    padding: 13px 16px;
+  }
+
+  .profile-summary-list .summary-label {
+    grid-column: 1;
+    grid-row: 1;
+  }
+
+  .profile-summary-list .summary-action {
+    grid-column: 2;
+    grid-row: 1;
+    justify-self: end;
+    justify-content: flex-end;
+  }
+
+  .profile-summary-list .summary-value {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    width: 100%;
+    max-width: 100%;
+    justify-self: stretch;
+    justify-content: flex-start;
+    text-align: left;
+  }
+
+  .profile-summary-list .summary-value strong {
+    word-break: break-word;
+  }
+
+  .profile-summary-list .account-name-edit {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+
+  .profile-summary-list .account-name-edit-actions {
+    grid-column: 1 / -1;
+    grid-row: 3;
+    justify-self: start;
+    justify-content: flex-start;
+  }
+}
+
 .profile-summary-list .form-error {
   margin: 0 16px 10px;
 }
