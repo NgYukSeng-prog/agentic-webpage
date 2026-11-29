@@ -15815,6 +15815,8 @@
   }
 
   function init() {
+    document.body.dataset.header = CFG.HEADER_STYLE || 'header2';
+
     const year = $('#year');
     if (year) year.textContent = String(new Date().getFullYear());
 

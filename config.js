@@ -67,6 +67,10 @@ window.CONFIG = {
      'template1' | 'template2' | 'template3' — change this single value to switch Home layout instantly */
   HOME_TEMPLATE: 'template2',
 
+  /* Header layout: 'header1' = saved pill-bar header, 'header2' = clean
+     Linear/Vercel-style three-column header. One-line switch. */
+  HEADER_STYLE: 'header2',
+
   /* --- Billing / credit checkout ---------------------------------------- */
   BILLING_CHECKOUT_URL: 'https://n8n.20.205.96.122.sslip.io/webhook/billing/create-checkout',
   /* Manual top-up fallback while online card/bank checkout is onboarding. */
