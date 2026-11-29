@@ -12756,7 +12756,7 @@ body.is-authed #homeTemplate3 .t3-btn-guest {
 
 .account-profile-grid {
   display: grid;
-  grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr);
   gap: 16px;
 }
 
@@ -13522,10 +13522,10 @@ body.is-authed #homeTemplate3 .t3-btn-guest {
    shared .summary-row used by job-summary cards keeps its own layout. */
 .profile-summary-list .summary-row {
   display: grid;
-  grid-template-columns: 140px minmax(0, 1fr) auto;
+  grid-template-columns: 118px minmax(0, 1fr) auto;
   align-items: center;
   justify-content: normal;
-  gap: 16px;
+  gap: 12px;
   padding: 14px 18px;
 }
 
@@ -13540,6 +13540,21 @@ body.is-authed #homeTemplate3 .t3-btn-guest {
   margin-left: 0;
   justify-content: flex-start;
   text-align: left;
+}
+
+/* Desktop value cells: one straight line with a graceful ellipsis. */
+.profile-summary-list .summary-value:not(.account-name-edit) {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.profile-summary-list .summary-value:not(.account-name-edit) > strong {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .profile-summary-list .summary-value strong {
@@ -13607,6 +13622,18 @@ body.is-authed #homeTemplate3 .t3-btn-guest {
     justify-self: stretch;
     justify-content: flex-start;
     text-align: left;
+  }
+
+  .profile-summary-list .summary-value:not(.account-name-edit) {
+    white-space: normal;
+    overflow: visible;
+    text-overflow: clip;
+  }
+
+  .profile-summary-list .summary-value:not(.account-name-edit) > strong {
+    overflow: visible;
+    text-overflow: clip;
+    white-space: normal;
   }
 
   .profile-summary-list .summary-value strong {
