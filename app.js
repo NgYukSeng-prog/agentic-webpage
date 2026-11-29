@@ -82,6 +82,19 @@
   const RESET_PASSWORD_URL = API_BASE + '/auth/reset-password';
   const ACCOUNT_AVATAR_URL = API_BASE + '/account/avatar';
   const ACCOUNT_HISTORY_URL = API_BASE + '/account/history';
+  /* Email-OTP signup verification + account security endpoints. Each can be
+     overridden from config.js without touching this file. */
+  const AUTH_VERIFY_EMAIL_URL =
+    CFG.AUTH_VERIFY_EMAIL_URL || API_BASE + '/auth/verify-email';
+  const AUTH_RESEND_OTP_URL =
+    CFG.AUTH_RESEND_OTP_URL || API_BASE + '/auth/resend-verification';
+  const AUTH_CHANGE_PASSWORD_URL =
+    CFG.AUTH_CHANGE_PASSWORD_URL || API_BASE + '/auth/change-password';
+  const AUTH_SESSIONS_URL =
+    CFG.AUTH_SESSIONS_URL || API_BASE + '/account/sessions';
+  const AUTH_LOGOUT_ALL_URL =
+    CFG.AUTH_LOGOUT_ALL_URL || API_BASE + '/auth/logout-all';
+  const DEVICE_FP_KEY = 'lw_device_fp';
 
   /* --- Billing (USD credit packs) ---------------------------------------- */
   const BILLING_CHECKOUT_URL = String(
@@ -902,6 +915,69 @@
     return headers;
   }
 
+  /* Lightweight, privacy-friendly device fingerprint. We never read canvas,
+     fonts or storage contents — only stable navigator/screen hints, collapsed
+     into a short FNV-1a hex hash. Used to label/lock signup OTP requests and
+     account sessions without shipping raw device attributes to the server. */
+  function getDeviceFingerprint() {
+    try {
+      const cached = window.localStorage.getItem(DEVICE_FP_KEY);
+      if (cached) return cached;
+    } catch (err) {
+      /* storage disabled — recompute below */
+    }
+
+    const nav = window.navigator || {};
+    const scr = window.screen || {};
+    let timeZone = '';
+    try {
+      timeZone =
+        window.Intl && window.Intl.DateTimeFormat
+          ? window.Intl.DateTimeFormat().resolvedOptions().timeZone || ''
+          : '';
+    } catch (err) {
+      timeZone = '';
+    }
+
+    const source = [
+      nav.userAgent || '',
+      nav.platform || '',
+      nav.language || '',
+      (nav.languages || []).join(','),
+      nav.hardwareConcurrency || '',
+      nav.deviceMemory || '',
+      (scr.width || 0) + 'x' + (scr.height || 0) + 'x' + (scr.colorDepth || 0),
+      timeZone,
+      new Date().getTimezoneOffset()
+    ].join('|');
+
+    let h1 = 0x811c9dc5;
+    let h2 = 0x9e3779b9;
+    for (let i = 0; i < source.length; i += 1) {
+      h1 ^= source.charCodeAt(i);
+      h1 = Math.imul(h1, 0x01000193);
+    }
+    for (let i = source.length - 1; i >= 0; i -= 1) {
+      h2 ^= source.charCodeAt(i);
+      h2 = Math.imul(h2, 0x85ebca6b);
+    }
+
+    const fp =
+      ('00000000' + (h1 >>> 0).toString(16)).slice(-8) +
+      ('00000000' + (h2 >>> 0).toString(16)).slice(-8);
+
+    try {
+      window.localStorage.setItem(DEVICE_FP_KEY, fp);
+    } catch (err) {
+      try {
+        window.sessionStorage.setItem(DEVICE_FP_KEY, fp);
+      } catch (innerErr) {
+        /* memory-only fingerprint */
+      }
+    }
+    return fp;
+  }
+
   function apiFetch(url, options, timeoutMs) {
     const opts = options || {};
     const headers = Object.assign({ Accept: 'application/json' }, opts.headers || {});
@@ -987,6 +1063,25 @@
     if (credits === null) credits = extractRemaining(data);
     if (credits === null) credits = extractRemaining(src);
 
+    /* Email-verification state is optional. `null` means the backend did not
+       report it, so the UI can stay truthful instead of inventing a badge. */
+    const verifiedRaw =
+      src.email_verified !== undefined
+        ? src.email_verified
+        : src.emailVerified !== undefined
+        ? src.emailVerified
+        : src.verified !== undefined
+        ? src.verified
+        : src.is_verified;
+    const emailVerified =
+      verifiedRaw === undefined
+        ? null
+        : verifiedRaw === true ||
+          verifiedRaw === 1 ||
+          String(verifiedRaw).toLowerCase() === 'true' ||
+          String(verifiedRaw).toLowerCase() === 'verified' ||
+          String(verifiedRaw) === '1';
+
     return {
       token: String(token || ''),
       user: {
@@ -1005,7 +1100,8 @@
           b.avatar_id ||
           data.avatar_id ||
           'mochi-circle',
-        credits: credits
+        credits: credits,
+        email_verified: emailVerified
       }
     };
   }
@@ -1036,7 +1132,8 @@
       email: norm.user.email,
       name: norm.user.name,
       avatar_id: avatarId,
-      credits: credits
+      credits: credits,
+      email_verified: norm.user.email_verified
     };
     auth.loading = false;
 
@@ -1214,6 +1311,11 @@
   let authResetStage = 'request';
   let authResetEmail = '';
   let authFlashMessage = '';
+  /* Manual sign-up email verification (6-digit OTP). */
+  let authVerifyEmail = '';
+  let authPendingSignup = null;
+  let signupOtpCooldownTimer = null;
+  let signupOtpCooldownUntil = 0;
   let googleScriptPromise = null;
   let googleGsiInitialized = false;
   let googleRenderRetryTimer = null;
@@ -1399,10 +1501,14 @@
       return;
     }
 
-    const btnWidth = Math.max(
-      240,
-      Math.min(380, Math.floor(container.clientWidth || 320))
+    /* Measure the *live* host after the modal transition has settled (the two
+       requestAnimationFrame ticks in mountGoogleSignIn). GSI paints an iframe
+       at an exact pixel width, so leaving a few px of slack prevents the right
+       edge from being clipped on 390px / 375px phone viewports. */
+    const hostW = Math.floor(
+      container.getBoundingClientRect().width || container.clientWidth || 300
     );
+    const btnWidth = Math.max(220, Math.min(380, hostW - 4));
 
     /* Clear placeholders before GSI paints the official button. */
     const loading = slot.querySelector('#googleLoading');
@@ -1568,6 +1674,32 @@
     return 'Cannot reach the auth service. Check your connection and try again.';
   }
 
+  function isVerificationPendingResponse(body) {
+    if (!body || typeof body !== 'object') return false;
+    const data = body.data && typeof body.data === 'object' ? body.data : {};
+    const flags = [
+      body.requires_verification,
+      body.verification_required,
+      body.requires_email_verification,
+      body.pending_verification,
+      body.verification_pending,
+      body.otp_sent,
+      data.requires_verification,
+      data.verification_required,
+      data.pending_verification,
+      data.otp_sent
+    ];
+    if (flags.some(function (flag) { return flag === true || flag === 1 || flag === 'true'; })) {
+      return true;
+    }
+    const status = String(body.status || body.state || '').toLowerCase();
+    return (
+      status === 'pending_verification' ||
+      status === 'verification_pending' ||
+      status === 'unverified'
+    );
+  }
+
   function setAuthTab(mode) {
     authModalMode = mode === 'login' ? 'login' : 'register';
     const isLogin = authModalMode === 'login';
@@ -1588,6 +1720,40 @@
     }
     setAuthError('');
     renderAuthPanel(authModalMode);
+  }
+
+  /* Switch the auth modal to the 6-digit email-verification step after a
+     manual sign-up. The pending password stays in memory only until the OTP
+     is confirmed or the modal closes. */
+  function openSignupVerify(email, name, password) {
+    authModalMode = 'verify';
+    authVerifyEmail = String(email || '').trim();
+    authPendingSignup = {
+      email: authVerifyEmail,
+      name: String(name || '').trim(),
+      password: String(password || '')
+    };
+
+    $$('[data-auth-tab]').forEach(function (btn) {
+      btn.classList.remove('is-active');
+      btn.setAttribute('aria-selected', 'false');
+    });
+
+    const title = $('#authTitle');
+    if (title) title.textContent = 'Verify your email';
+    const sub = $('#authSub');
+    if (sub) {
+      sub.textContent =
+        'Enter the 6-digit code we emailed to ' +
+        (authVerifyEmail || 'your inbox') +
+        '. This keeps your account and free credits secure.';
+    }
+
+    setAuthError('');
+    setAuthBusy(false);
+    renderAuthPanel('verify');
+    startSignupOtpCooldown(30);
+    toast('Check your email for a 6-digit verification code.', 'info');
   }
 
   function openForgotStep(stage) {
@@ -1620,12 +1786,33 @@
     const isLogin = mode === 'login';
     const isRegister = mode === 'register';
     const isForgot = mode === 'forgot';
-    const flash = isForgot ? '' : authFlashMessage;
+    const isVerify = mode === 'verify';
+    const flash = isForgot || isVerify ? '' : authFlashMessage;
     authFlashMessage = '';
 
     let html = '';
 
-    if (isForgot) {
+    if (isVerify) {
+      html =
+        '<form class="auth-form" id="signupOtpForm" novalidate>' +
+        '  <div class="auth-reset-note"><strong>Check your inbox</strong>' +
+        '    <span>Enter the 6-digit code sent to ' +
+        escapeHtml(authVerifyEmail || state.email || 'your email') +
+        '. The code expires after a few minutes.</span></div>' +
+        '  <label class="field"><span>6-digit verification code</span>' +
+        '    <input type="text" id="signupOtp" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]{6}" placeholder="123456" required />' +
+        '  </label>' +
+        '  <p class="auth-error" id="authError" role="alert"></p>' +
+        '  <button type="submit" class="btn btn-primary btn-lg btn-block auth-submit" id="authSubmit">' +
+        '    <span class="auth-submit-label" id="authSubmitLabel">Verify & Create Account</span>' +
+        '    <span class="auth-spinner" aria-hidden="true"></span>' +
+        '  </button>' +
+        '  <div class="auth-links">' +
+        '    <button type="button" class="auth-link" id="signupOtpResend">Resend code</button>' +
+        '    <button type="button" class="auth-link" data-auth-edit-signup>Edit email & password</button>' +
+        '  </div>' +
+        '</form>';
+    } else if (isForgot) {
       if (authResetStage === 'request') {
         html =
           '<form class="auth-form" id="forgotForm" novalidate>' +
@@ -1673,12 +1860,13 @@
         '  <div class="auth-divider"><span>or use email</span></div>' +
         (isRegister
           ? '  <label class="field"><span>Name <em>(optional)</em></span>' +
-            '    <input type="text" id="authName" autocomplete="name" placeholder="Alex Tan" />' +
+            '    <input type="text" id="authName" autocomplete="name" placeholder="Alex Tan" value="' +
+            escapeHtml((authPendingSignup && authPendingSignup.name) || '') + '" />' +
             '  </label>'
           : '') +
         '  <label class="field"><span>Email</span>' +
         '    <input type="email" id="authEmail" autocomplete="email" inputmode="email" placeholder="you@example.com" value="' +
-        escapeHtml(state.email || authResetEmail || '') + '" required />' +
+        escapeHtml(state.email || authVerifyEmail || authResetEmail || '') + '" required />' +
         '  </label>' +
         '  <label class="field"><span>Password</span>' +
         '    <input type="password" id="authPassword"' +
@@ -1709,7 +1897,33 @@
 
     panel.innerHTML = html;
 
-    if (isForgot) {
+    if (isVerify) {
+      const form = $('#signupOtpForm');
+      if (form) form.addEventListener('submit', handleSignupOtpSubmit);
+
+      const otpInput = $('#signupOtp');
+      if (otpInput) {
+        otpInput.addEventListener('input', function () {
+          /* Numeric only — mobile OTP autofill can include spaces/dashes. */
+          const cleaned = String(otpInput.value || '').replace(/\D/g, '').slice(0, 6);
+          if (cleaned !== otpInput.value) otpInput.value = cleaned;
+          setAuthError('');
+          updateSignupResendState();
+        });
+      }
+
+      const resend = $('#signupOtpResend');
+      if (resend) resend.addEventListener('click', handleSignupOtpResend);
+
+      const edit = $('[data-auth-edit-signup]');
+      if (edit) {
+        edit.addEventListener('click', function () {
+          setAuthTab('register');
+        });
+      }
+
+      updateSignupResendState();
+    } else if (isForgot) {
       const form = $(authResetStage === 'request' ? '#forgotForm' : '#resetForm');
       if (form) {
         form.addEventListener(
@@ -1789,6 +2003,189 @@
       });
   }
 
+  function stopSignupOtpCooldown() {
+    if (signupOtpCooldownTimer) {
+      window.clearInterval(signupOtpCooldownTimer);
+      signupOtpCooldownTimer = null;
+    }
+    signupOtpCooldownUntil = 0;
+  }
+
+  function updateSignupResendState() {
+    const btn = $('#signupOtpResend');
+    if (!btn) return;
+    const remaining = Math.max(
+      0,
+      Math.ceil((signupOtpCooldownUntil - Date.now()) / 1000)
+    );
+    if (remaining > 0) {
+      btn.disabled = true;
+      btn.textContent = 'Resend in ' + remaining + 's';
+    } else {
+      btn.disabled = false;
+      btn.textContent = 'Resend code';
+    }
+  }
+
+  function startSignupOtpCooldown(seconds) {
+    const secs = Number(seconds) > 0 ? Number(seconds) : 30;
+    signupOtpCooldownUntil = Date.now() + secs * 1000;
+    if (signupOtpCooldownTimer) window.clearInterval(signupOtpCooldownTimer);
+    signupOtpCooldownTimer = window.setInterval(function () {
+      if (!document.getElementById('signupOtpResend')) {
+        stopSignupOtpCooldown();
+        return;
+      }
+      if (Date.now() >= signupOtpCooldownUntil) {
+        stopSignupOtpCooldown();
+      }
+      updateSignupResendState();
+    }, 1000);
+    updateSignupResendState();
+  }
+
+  function handleSignupOtpResend() {
+    if (!authVerifyEmail) {
+      setAuthError('Enter your email address again to request a new code.');
+      setAuthTab('register');
+      return;
+    }
+
+    const btn = $('#signupOtpResend');
+    if (btn && btn.disabled) return;
+
+    setAuthError('');
+    if (btn) {
+      btn.disabled = true;
+      btn.textContent = 'Sending…';
+    }
+
+    apiFetch(AUTH_RESEND_OTP_URL, {
+      method: 'POST',
+      body: JSON.stringify({
+        email: authVerifyEmail,
+        device_fp: getDeviceFingerprint()
+      })
+    })
+      .then(function (response) {
+        return readJson(response).then(function (body) {
+          if (!response.ok || (body && body.ok === false)) {
+            const err = new Error('Resend verification failed');
+            err.status = response.status;
+            err.body = body;
+            throw err;
+          }
+          toast('A fresh 6-digit code is on its way.', 'success');
+          startSignupOtpCooldown(30);
+        });
+      })
+      .catch(function (err) {
+        if (btn) {
+          btn.disabled = false;
+          btn.textContent = 'Resend code';
+        }
+        setAuthError(friendlyAuthError(err));
+      });
+  }
+
+  function finishVerifiedSignup(body) {
+    completeAuthSuccess(
+      body,
+      true,
+      'Email verified — ' + FREE_SIGNUP_CREDITS + ' free credits added.'
+    );
+    if (auth.user) auth.user.email_verified = true;
+    authPendingSignup = null;
+    stopSignupOtpCooldown();
+  }
+
+  function handleSignupOtpSubmit(event) {
+    event.preventDefault();
+    if (authSubmitBusy) return;
+
+    const otpEl = $('#signupOtp');
+    const otp = otpEl ? otpEl.value.trim() : '';
+    if (!/^\d{6}$/.test(otp)) {
+      setAuthError('Enter the 6-digit verification code from your email.');
+      if (otpEl) otpEl.focus();
+      return;
+    }
+    if (!authVerifyEmail) {
+      setAuthError('Enter your email address again to continue.');
+      setAuthTab('register');
+      return;
+    }
+
+    setAuthError('');
+    setAuthBusy(true);
+
+    const payload = {
+      email: authVerifyEmail,
+      otp: otp,
+      code: otp,
+      device_fp: getDeviceFingerprint()
+    };
+    if (authPendingSignup) {
+      if (authPendingSignup.name) payload.name = authPendingSignup.name;
+      if (authPendingSignup.password) payload.password = authPendingSignup.password;
+    }
+
+    apiFetch(AUTH_VERIFY_EMAIL_URL, {
+      method: 'POST',
+      body: JSON.stringify(payload)
+    })
+      .then(function (response) {
+        return readJson(response).then(function (body) {
+          if (!response.ok || (body && body.ok === false)) {
+            const err = new Error('Email verification failed');
+            err.status = response.status;
+            err.body = body;
+            throw err;
+          }
+
+          if (normalizeAuthPayload(body).token) {
+            finishVerifiedSignup(body);
+            return null;
+          }
+
+          /* The backend confirmed the address but did not mint a session.
+             Log in with the password the user just chose. */
+          const pending = authPendingSignup || {};
+          if (!pending.password) {
+            const err = new Error('Email verified, but no session was returned.');
+            err.status = 200;
+            err.body = {
+              error: 'Email verified. Please log in with your new password.'
+            };
+            throw err;
+          }
+
+          return apiFetch(AUTH_LOGIN_URL, {
+            method: 'POST',
+            body: JSON.stringify({
+              email: authVerifyEmail,
+              password: pending.password,
+              device_fp: getDeviceFingerprint()
+            })
+          }).then(function (loginResponse) {
+            return readJson(loginResponse).then(function (loginBody) {
+              if (!loginResponse.ok || (loginBody && loginBody.ok === false)) {
+                const err = new Error('Post-verification login failed');
+                err.status = loginResponse.status;
+                err.body = loginBody;
+                throw err;
+              }
+              finishVerifiedSignup(loginBody);
+            });
+          });
+        });
+      })
+      .catch(function (err) {
+        setAuthBusy(false);
+        setAuthError(friendlyAuthError(err));
+      });
+  }
+
   function handleResetSubmit(event) {
     event.preventDefault();
     if (authSubmitBusy) return;
@@ -1847,6 +2244,9 @@
     authResetStage = 'request';
     authResetEmail = '';
     authFlashMessage = '';
+    authVerifyEmail = '';
+    authPendingSignup = null;
+    stopSignupOtpCooldown();
 
     openModal(
       '<div class="auth-modal">' +
@@ -1913,7 +2313,11 @@
     setAuthError('');
     setAuthBusy(true);
 
-    const payload = { email: email, password: password };
+    const payload = {
+      email: email,
+      password: password,
+      device_fp: getDeviceFingerprint()
+    };
     if (!isLogin && name) payload.name = name;
 
     apiFetch(isLogin ? AUTH_LOGIN_URL : AUTH_REGISTER_URL, {
@@ -1923,11 +2327,25 @@
       .then(function (response) {
         return readJson(response).then(function (body) {
           if (!response.ok || (body && body.ok === false)) {
+            /* A backend may answer 400/403 while asking for email proof. */
+            if (!isLogin && isVerificationPendingResponse(body)) {
+              openSignupVerify(email, name, password);
+              return;
+            }
             const err = new Error('Auth failed');
             err.status = response.status;
             err.body = body;
             throw err;
           }
+
+          /* Manual sign-up always asks for the emailed 6-digit code. If the
+             backend still returns a ready session (legacy behaviour) we keep
+             the original one-step success path. */
+          if (!isLogin && !normalizeAuthPayload(body).token) {
+            openSignupVerify(email, name, password);
+            return;
+          }
+
           completeAuthSuccess(
             body,
             !isLogin,
@@ -1939,6 +2357,327 @@
         setAuthBusy(false);
         setAuthError(friendlyAuthError(err));
       });
+  }
+
+  /* ---- Account security: sessions, password, device-level logout --------- */
+  function accountSecurityErrorMessage(err) {
+    if (err && (err.status === 404 || err.status === 405 || err.status === 501)) {
+      return 'This security feature is not available on your account yet.';
+    }
+    if (err && err.status === 401) {
+      return 'Your session expired. Please log in again.';
+    }
+    if (err && err.status === 429) {
+      return 'Too many attempts. Please wait a moment and try again.';
+    }
+    if (err && err.name === 'AbortError') {
+      return 'The request timed out. Check your connection and try again.';
+    }
+    const body = err && err.body ? err.body : {};
+    const serverMessage =
+      typeof body.error === 'string'
+        ? body.error
+        : typeof body.message === 'string'
+        ? body.message
+        : '';
+    if (serverMessage) return serverMessage;
+    if (err && err.message) return err.message;
+    return 'Could not reach the account service. Check your connection and try again.';
+  }
+
+  function normalizeAccountSessions(body) {
+    const b = body && typeof body === 'object' ? body : {};
+    const data = b.data && typeof b.data === 'object' ? b.data : {};
+    let list = [];
+    if (Array.isArray(body)) list = body;
+    else if (Array.isArray(b.sessions)) list = b.sessions;
+    else if (Array.isArray(data.sessions)) list = data.sessions;
+    else if (Array.isArray(b.devices)) list = b.devices;
+    else if (Array.isArray(data.devices)) list = data.devices;
+    else if (Array.isArray(b.data)) list = b.data;
+    return list.filter(function (item) {
+      return item && typeof item === 'object';
+    });
+  }
+
+  function sessionIsCurrent(session) {
+    return !!(
+      session.current ||
+      session.is_current ||
+      session.current_session ||
+      session.this_device ||
+      session.is_this_device
+    );
+  }
+
+  function sessionDeviceName(session) {
+    const explicit =
+      session.device_name || session.device || session.browser || session.platform;
+    if (explicit) return String(explicit);
+    const ua = String(session.user_agent || session.userAgent || '');
+    if (!ua) return 'Unknown device';
+    if (/iPhone|iPad|iPod/i.test(ua)) return 'iOS device';
+    if (/Android/i.test(ua)) return 'Android device';
+    if (/Macintosh|Mac OS X/i.test(ua)) return 'Mac';
+    if (/Windows/i.test(ua)) return 'Windows PC';
+    if (/Linux/i.test(ua)) return 'Linux device';
+    return ua.slice(0, 64);
+  }
+
+  function formatSessionTime(value) {
+    if (!value) return '';
+    const date = new Date(value);
+    if (isNaN(date.getTime())) return String(value);
+    try {
+      return date.toLocaleString(undefined, {
+        month: 'short',
+        day: 'numeric',
+        hour: '2-digit',
+        minute: '2-digit'
+      });
+    } catch (err) {
+      return date.toLocaleString();
+    }
+  }
+
+  function renderAccountSessions(sessions) {
+    const box = $('#accSessionsList');
+    if (!box) return;
+    if (!sessions || !sessions.length) {
+      box.innerHTML =
+        '<p class="acc-security-msg">No other active devices are signed in right now.</p>';
+      return;
+    }
+
+    box.innerHTML = sessions
+      .map(function (session) {
+        const current = sessionIsCurrent(session);
+        const name = escapeHtml(sessionDeviceName(session));
+        const ip = session.ip || session.ip_address || session.last_ip || '';
+        const when = formatSessionTime(
+          session.last_seen ||
+            session.last_seen_at ||
+            session.last_active ||
+            session.updated_at ||
+            session.created_at
+        );
+        const meta = [];
+        if (when) meta.push('Last active ' + when);
+        if (ip) meta.push('IP ' + ip);
+        return (
+          '<div class="acc-session' + (current ? ' is-current' : '') + '">' +
+          '  <span class="acc-session-icon" aria-hidden="true">💻</span>' +
+          '  <div class="acc-session-info">' +
+          '    <strong>' + name + '</strong>' +
+          '    <span>' + escapeHtml(meta.join(' · ') || 'Active session') + '</span>' +
+          '  </div>' +
+          (current ? '  <span class="acc-session-tag">This device</span>' : '') +
+          '</div>'
+        );
+      })
+      .join('');
+  }
+
+  function loadAccountSessions() {
+    const box = $('#accSessionsList');
+    if (!box) return;
+
+    box.innerHTML = '<p class="acc-security-msg">Checking active sessions…</p>';
+
+    apiFetch(AUTH_SESSIONS_URL, { method: 'GET' })
+      .then(function (response) {
+        return readJson(response).then(function (body) {
+          if (response.status === 401) {
+            closeModal(false);
+            handleAuthExpired(
+              'Your session expired. Log in again to manage your devices.',
+              { action: 'account' }
+            );
+            return;
+          }
+          if (!response.ok || (body && body.ok === false)) {
+            const err = new Error('Session list failed');
+            err.status = response.status;
+            err.body = body;
+            throw err;
+          }
+          renderAccountSessions(normalizeAccountSessions(body));
+        });
+      })
+      .catch(function (err) {
+        const liveBox = $('#accSessionsList');
+        if (!liveBox) return;
+        liveBox.innerHTML =
+          '<p class="acc-security-msg is-error">' +
+          escapeHtml(accountSecurityErrorMessage(err)) +
+          '</p>';
+      });
+  }
+
+  function handleAccountPasswordSubmit(event) {
+    event.preventDefault();
+
+    const currentEl = $('#accCurrentPassword');
+    const newEl = $('#accNewPassword');
+    const confirmEl = $('#accConfirmPassword');
+    const errEl = $('#accPasswordError');
+    const submit = $('#accPasswordSubmit');
+
+    const current = currentEl ? currentEl.value : '';
+    const next = newEl ? newEl.value : '';
+    const confirm = confirmEl ? confirmEl.value : '';
+
+    const fail = function (message, focusEl) {
+      if (errEl) errEl.textContent = message;
+      if (focusEl) focusEl.focus();
+    };
+
+    if (!current) {
+      fail('Enter your current password.', currentEl);
+      return;
+    }
+    if (!passwordIsStrong(next)) {
+      fail('Your new password must meet all 4 requirements.', newEl);
+      return;
+    }
+    if (next !== confirm) {
+      fail('The new passwords do not match.', confirmEl);
+      return;
+    }
+    if (next === current) {
+      fail('Choose a password different from your current one.', newEl);
+      return;
+    }
+
+    if (errEl) errEl.textContent = '';
+    if (submit) {
+      submit.disabled = true;
+      submit.textContent = 'Updating…';
+    }
+
+    apiFetch(AUTH_CHANGE_PASSWORD_URL, {
+      method: 'POST',
+      body: JSON.stringify({
+        current_password: current,
+        old_password: current,
+        new_password: next,
+        password: next,
+        device_fp: getDeviceFingerprint()
+      })
+    })
+      .then(function (response) {
+        return readJson(response).then(function (body) {
+          if (response.status === 401) {
+            closeModal(false);
+            handleAuthExpired(
+              'Your session expired. Log in again to change your password.',
+              { action: 'account' }
+            );
+            return;
+          }
+          if (!response.ok || (body && body.ok === false)) {
+            const err = new Error('Password change failed');
+            err.status = response.status;
+            err.body = body;
+            throw err;
+          }
+
+          if (currentEl) currentEl.value = '';
+          if (newEl) newEl.value = '';
+          if (confirmEl) confirmEl.value = '';
+          if (newEl) updatePasswordChecklist(newEl);
+          if (errEl) errEl.textContent = '';
+          toast('Password updated successfully.', 'success');
+          /* A password change often invalidates other sessions server-side. */
+          loadAccountSessions();
+        });
+      })
+      .catch(function (err) {
+        const liveErr = $('#accPasswordError');
+        if (liveErr) liveErr.textContent = accountSecurityErrorMessage(err);
+      })
+      .then(function () {
+        if (submit && document.contains(submit)) {
+          submit.disabled = false;
+          submit.textContent = 'Update Password';
+        }
+      });
+  }
+
+  function bindAccountSecurity() {
+    const refresh = $('#accRefreshSessions');
+    if (refresh) refresh.addEventListener('click', loadAccountSessions);
+
+    const newPw = $('#accNewPassword');
+    if (newPw) {
+      newPw.addEventListener('input', function () {
+        updatePasswordChecklist(newPw);
+        const errEl = $('#accPasswordError');
+        if (errEl) errEl.textContent = '';
+      });
+      updatePasswordChecklist(newPw);
+    }
+
+    const form = $('#accPasswordForm');
+    if (form) form.addEventListener('submit', handleAccountPasswordSubmit);
+
+    const logoutAll = $('#accLogoutAllBtn');
+    if (logoutAll) {
+      logoutAll.addEventListener('click', function () {
+        if (
+          !window.confirm(
+            'Log out of every other device? Only this browser will stay signed in.'
+          )
+        ) {
+          return;
+        }
+
+        const errEl = $('#accPasswordError');
+        if (errEl) errEl.textContent = '';
+        logoutAll.disabled = true;
+        logoutAll.textContent = 'Signing out…';
+
+        apiFetch(AUTH_LOGOUT_ALL_URL, {
+          method: 'POST',
+          body: JSON.stringify({
+            device_fp: getDeviceFingerprint(),
+            all_other_devices: true
+          })
+        })
+          .then(function (response) {
+            return readJson(response).then(function (body) {
+              if (response.status === 401) {
+                closeModal(false);
+                handleAuthExpired(
+                  'Your session expired. Log in again to manage your devices.',
+                  { action: 'account' }
+                );
+                return;
+              }
+              if (!response.ok || (body && body.ok === false)) {
+                const err = new Error('Log out all failed');
+                err.status = response.status;
+                err.body = body;
+                throw err;
+              }
+              toast('Logged out of all other devices.', 'success');
+              loadAccountSessions();
+            });
+          })
+          .catch(function (err) {
+            const liveErr = $('#accPasswordError');
+            if (liveErr) liveErr.textContent = accountSecurityErrorMessage(err);
+          })
+          .then(function () {
+            if (document.contains(logoutAll)) {
+              logoutAll.disabled = false;
+              logoutAll.textContent = 'Log Out Other Devices';
+            }
+          });
+      });
+    }
+
+    loadAccountSessions();
   }
 
   function openAccountModal() {
@@ -1969,6 +2708,12 @@
     const currentAvatar = AVATARS.filter(function (a) { return a.id === currentId; })[0] || AVATARS[0];
     const displayName = displayUserName(auth.user);
     const userEmail = auth.user.email || '—';
+    /* `null` means the backend did not report verification. Older accounts
+       keep the existing "verified" presentation; an explicit false is shown
+       honestly as unverified. */
+    const emailVerified = auth.user.email_verified !== false;
+    const verifyLabel = emailVerified ? 'Verified' : 'Unverified';
+    const verifyClass = emailVerified ? 'is-verified' : 'is-unverified';
 
     openModal(
       '<div class="acc-modal">' +
@@ -1983,7 +2728,9 @@
         '  <div class="acc-hero-info">' +
         '    <div class="acc-hero-top">' +
         '      <strong class="acc-hero-name">' + escapeHtml(displayName) + '</strong>' +
-        '      <span class="acc-member-pill">Verified Account</span>' +
+        '      <span class="acc-member-pill">' +
+        (emailVerified ? 'Verified Account' : 'Email Pending') +
+        '</span>' +
         '    </div>' +
         '    <p class="acc-hero-email" id="accountEmail">' + escapeHtml(userEmail) + '</p>' +
         '  </div>' +
@@ -2003,6 +2750,62 @@
         '      <strong class="acc-stat-sub">Runs, watches &amp; history</strong>' +
         '    </div>' +
         '    <button type="button" class="btn btn-ghost btn-sm acc-stat-btn" id="accountHistoryBtn">Subscriptions &amp; History →</button>' +
+        '  </div>' +
+        '</div>' +
+
+        '<div class="acc-section acc-security">' +
+        '  <div class="acc-section-head">' +
+        '    <div>' +
+        '      <h3>Security & Sessions</h3>' +
+        '      <p>Email verification, active devices and password</p>' +
+        '    </div>' +
+        '    <span class="acc-verified-badge ' + verifyClass + '" id="accEmailBadge">' +
+        (emailVerified ? '✓ Email Verified' : '! Email Unverified') +
+        '</span>' +
+        '  </div>' +
+
+        '  <div class="acc-security-row">' +
+        '    <div class="acc-security-copy">' +
+        '      <strong>' + escapeHtml(userEmail) + '</strong>' +
+        '      <span>' + (emailVerified ? 'This email has been verified.' : 'Verify this email to secure account recovery.') + '</span>' +
+        '    </div>' +
+        '    <span class="acc-security-state ' + verifyClass + '">' + verifyLabel + '</span>' +
+        '  </div>' +
+
+        '  <div class="acc-security-block">' +
+        '    <div class="acc-security-block-head">' +
+        '      <h4>Active Sessions</h4>' +
+        '      <button type="button" class="acc-link-btn" id="accRefreshSessions">Refresh</button>' +
+        '    </div>' +
+        '    <div class="acc-sessions" id="accSessionsList">' +
+        '      <p class="acc-security-msg">Checking active sessions…</p>' +
+        '    </div>' +
+        '  </div>' +
+
+        '  <form class="acc-password-form" id="accPasswordForm" novalidate>' +
+        '    <h4>Change Password</h4>' +
+        '    <label class="field"><span>Current password</span>' +
+        '      <input type="password" id="accCurrentPassword" autocomplete="current-password" placeholder="Your current password" required />' +
+        '    </label>' +
+        '    <label class="field"><span>New password</span>' +
+        '      <input type="password" id="accNewPassword" data-pw-check="#accPwChecklist" autocomplete="new-password" minlength="8" placeholder="At least 8 characters" required />' +
+        '    </label>' +
+        passwordChecklistMarkup('accPwChecklist') +
+        '    <label class="field"><span>Confirm new password</span>' +
+        '      <input type="password" id="accConfirmPassword" autocomplete="new-password" placeholder="Repeat the new password" required />' +
+        '    </label>' +
+        '    <p class="acc-security-msg is-error" id="accPasswordError" role="alert"></p>' +
+        '    <div class="acc-save-row">' +
+        '      <button type="submit" class="btn btn-primary" id="accPasswordSubmit">Update Password</button>' +
+        '    </div>' +
+        '  </form>' +
+
+        '  <div class="acc-security-actions">' +
+        '    <div>' +
+        '      <strong>Log Out All Other Devices</strong>' +
+        '      <span>Ends every session except this browser. Use it if you notice unfamiliar activity.</span>' +
+        '    </div>' +
+        '    <button type="button" class="btn btn-danger-outline btn-sm" id="accLogoutAllBtn">Log Out Other Devices</button>' +
         '  </div>' +
         '</div>' +
 
@@ -2033,6 +2836,8 @@
       '</div>',
       true
     );
+
+    bindAccountSecurity();
 
     const applyChoice = function (id) {
       selectedId = id;

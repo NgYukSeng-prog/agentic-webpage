@@ -41,6 +41,21 @@ window.CONFIG = {
   AUTH_TOKEN_KEY: 'aaas_token',
   FREE_SIGNUP_CREDITS: 5,
 
+  /* --- Email OTP signup + account security endpoints --------------------
+     Manual sign-up now requires the 6-digit code emailed by the backend.
+     Change these five paths here if your n8n workflow uses different names;
+     app.js also has matching safe fallbacks. */
+  AUTH_VERIFY_EMAIL_URL:
+    'https://n8n.20.205.96.122.sslip.io/webhook/auth/verify-email',
+  AUTH_RESEND_OTP_URL:
+    'https://n8n.20.205.96.122.sslip.io/webhook/auth/resend-verification',
+  AUTH_CHANGE_PASSWORD_URL:
+    'https://n8n.20.205.96.122.sslip.io/webhook/auth/change-password',
+  AUTH_SESSIONS_URL:
+    'https://n8n.20.205.96.122.sslip.io/webhook/account/sessions',
+  AUTH_LOGOUT_ALL_URL:
+    'https://n8n.20.205.96.122.sslip.io/webhook/auth/logout-all',
+
   /* --- Home page layout --------------------------------------------------
      Home is rendered from index.html with all three templates in the DOM.
      'template1' | 'template2' | 'template3' — change this single value to switch Home layout instantly */

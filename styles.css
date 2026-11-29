@@ -12099,3 +12099,373 @@ body.is-authed #homeTemplate3 .t3-btn-guest {
     font-size: 2rem;
   }
 }
+
+/* ======================================================================
+   40. AUTH MODAL MOBILE FIXES + ACCOUNT SECURITY CONTROLS
+   ====================================================================== */
+
+/* Google Identity Services paints a fixed-pixel iframe. Keep the slot and its
+   wrapper inside the modal padding so the right edge never clips on 390px /
+   375px phones. The JS also sizes the button from the live host width. */
+.google-slot,
+.google-button-target {
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+}
+
+.google-button-target {
+  overflow: hidden;
+  border-radius: 999px;
+}
+
+.google-button-target > div {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  max-width: 100%;
+}
+
+.google-button-target iframe,
+.google-slot iframe {
+  max-width: 100% !important;
+}
+
+@media (max-width: 480px) {
+  .modal-root {
+    padding: 12px;
+  }
+
+  .modal-body {
+    padding: 24px 16px 22px;
+  }
+
+  .google-slot {
+    margin-bottom: 12px;
+  }
+}
+
+/* Keep the "Sign Up · 5 Free Credits" CTA visible and legible on phones. */
+@media (max-width: 560px) {
+  .navbar .auth-guest .auth-signup-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 8px 10px;
+    font-size: 12px;
+    line-height: 1.1;
+    white-space: nowrap;
+  }
+
+  .navbar .auth-signup-free,
+  .auth-signup-free {
+    display: inline-flex !important;
+    align-items: center;
+    padding: 2px 6px;
+    font-size: 0.6rem;
+    background: rgba(7, 19, 31, 0.26);
+    color: #f8fafc;
+  }
+
+  .navbar .auth-signup-free::before {
+    content: "·";
+    margin-right: 4px;
+    font-weight: 900;
+  }
+}
+
+@media (max-width: 380px) {
+  .navbar .auth-guest .auth-signup-btn {
+    gap: 4px;
+    padding: 7px 8px;
+    font-size: 11px;
+  }
+
+  .navbar .auth-signup-free {
+    padding: 2px 5px;
+    font-size: 0.54rem;
+  }
+}
+
+@media (max-width: 340px) {
+  .navbar .brand-text {
+    display: none;
+  }
+
+  .navbar .auth-guest .auth-signup-btn {
+    padding: 7px 6px;
+    font-size: 10.5px;
+  }
+}
+
+/* OTP digits stay readable and easy to scan. */
+#signupOtp,
+#resetOtp {
+  letter-spacing: 0.42em;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+
+/* --- Account Settings · Security & Sessions ---------------------------- */
+.acc-security {
+  background: #f8fafc;
+}
+
+.acc-verified-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.01em;
+  white-space: nowrap;
+  border: 1px solid #cbd5e1;
+}
+
+.acc-verified-badge.is-verified {
+  color: #047857;
+  background: #ecfdf5;
+  border-color: #a7f3d0;
+}
+
+.acc-verified-badge.is-unverified {
+  color: #b45309;
+  background: #fffbeb;
+  border-color: #fde68a;
+}
+
+.acc-security-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 14px;
+  margin-bottom: 14px;
+  border-radius: 12px;
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+}
+
+.acc-security-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.acc-security-copy strong {
+  font-size: 0.9rem;
+  color: #0f172a;
+  overflow-wrap: anywhere;
+}
+
+.acc-security-copy span {
+  font-size: 0.76rem;
+  color: #64748b;
+}
+
+.acc-security-state {
+  flex: 0 0 auto;
+  padding: 4px 9px;
+  border-radius: 999px;
+  font-size: 0.7rem;
+  font-weight: 800;
+  border: 1px solid #cbd5e1;
+}
+
+.acc-security-state.is-verified {
+  color: #047857;
+  background: #ecfdf5;
+  border-color: #a7f3d0;
+}
+
+.acc-security-state.is-unverified {
+  color: #b45309;
+  background: #fffbeb;
+  border-color: #fde68a;
+}
+
+.acc-security-block-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+
+.acc-security-block-head h4,
+.acc-password-form h4 {
+  margin: 0;
+  font-size: 0.92rem;
+  letter-spacing: -0.01em;
+  color: #0f172a;
+}
+
+.acc-link-btn {
+  appearance: none;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  font: inherit;
+  font-size: 0.78rem;
+  font-weight: 750;
+  color: #4f46e5;
+  cursor: pointer;
+}
+
+.acc-link-btn:hover {
+  text-decoration: underline;
+}
+
+.acc-sessions {
+  display: grid;
+  gap: 8px;
+  max-height: none;
+  overflow: visible;
+}
+
+.acc-session {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+}
+
+.acc-session.is-current {
+  border-color: #a5b4fc;
+  background: #eef2ff;
+}
+
+.acc-session-icon {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  flex: 0 0 auto;
+  border-radius: 10px;
+  background: #e0f2fe;
+  font-size: 1rem;
+}
+
+.acc-session-info {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.acc-session-info strong {
+  font-size: 0.84rem;
+  color: #0f172a;
+  overflow-wrap: anywhere;
+}
+
+.acc-session-info span {
+  font-size: 0.72rem;
+  color: #64748b;
+  overflow-wrap: anywhere;
+}
+
+.acc-session-tag {
+  flex: 0 0 auto;
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: #6366f1;
+  color: #ffffff;
+  font-size: 0.66rem;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.acc-security-msg {
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: #ffffff;
+  border: 1px dashed #cbd5e1;
+  color: #475569;
+  font-size: 0.8rem;
+  line-height: 1.45;
+}
+
+.acc-security-msg.is-error {
+  color: #b91c1c;
+  background: #fef2f2;
+  border-color: #fecaca;
+}
+
+.acc-password-form {
+  display: grid;
+  gap: 10px;
+  margin-top: 18px;
+  padding-top: 16px;
+  border-top: 1px solid #e2e8f0;
+}
+
+.acc-password-form .field {
+  margin-bottom: 0;
+}
+
+.acc-password-form .field span:first-child {
+  color: #0f172a;
+}
+
+.acc-security-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  margin-top: 16px;
+  padding-top: 16px;
+  border-top: 1px solid #e2e8f0;
+}
+
+.acc-security-actions > div {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.acc-security-actions strong {
+  font-size: 0.88rem;
+  color: #0f172a;
+}
+
+.acc-security-actions span {
+  font-size: 0.74rem;
+  color: #64748b;
+}
+
+@media (max-width: 520px) {
+  .acc-security .acc-section-head {
+    align-items: flex-start;
+    flex-wrap: wrap;
+  }
+
+  .acc-security-row {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .acc-session {
+    align-items: flex-start;
+  }
+
+  .acc-security-actions {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .acc-security-actions .btn {
+    width: 100%;
+  }
+}
