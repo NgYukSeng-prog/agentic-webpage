@@ -58,6 +58,8 @@ window.CONFIG = {
     'https://n8n.20.205.96.122.sslip.io/webhook/auth/change-password',
   logoutAllUrl:
     'https://n8n.20.205.96.122.sslip.io/webhook/auth/logout-all',
+  updateProfileUrl:
+    'https://n8n.20.205.96.122.sslip.io/webhook/account/profile',
 
   /* --- Home page layout --------------------------------------------------
      Home is rendered from index.html with all three templates in the DOM.

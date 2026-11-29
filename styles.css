@@ -13421,3 +13421,489 @@ body.is-authed #homeTemplate3 .t3-btn-guest {
     font-size: 0.7rem;
   }
 }
+
+/* ---- Profile summary rows --------------------------------------------- */
+.profile-summary-list {
+  display: grid;
+  border-top: 1px solid #e2e8f0;
+}
+
+.summary-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  min-width: 0;
+  padding: 11px 0;
+  border-bottom: 1px solid #e2e8f0;
+}
+
+.summary-row:last-of-type {
+  border-bottom: 0;
+}
+
+.summary-label {
+  flex: 0 0 auto;
+  color: #64748b;
+  font-size: 0.8rem;
+  font-weight: 650;
+  text-align: left;
+}
+
+.summary-value {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  flex-wrap: wrap;
+  min-width: 0;
+  max-width: 100%;
+  text-align: right;
+}
+
+.summary-value strong {
+  color: #0f172a;
+  font-size: 0.88rem;
+  overflow-wrap: anywhere;
+}
+
+#accountNameDisplay[hidden],
+#accountNameEditor[hidden] {
+  display: none !important;
+}
+
+.summary-value--email {
+  max-width: 72%;
+}
+
+.profile-summary-list .form-error {
+  margin: 0 0 10px;
+}
+
+.account-inline-edit {
+  appearance: none;
+  -webkit-appearance: none;
+  padding: 3px 9px;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  background: #f8fafc;
+  color: #0f172a;
+  font: inherit;
+  font-size: 0.72rem;
+  font-weight: 750;
+  cursor: pointer;
+  transition: background 0.16s ease, border-color 0.16s ease;
+}
+
+.account-inline-edit:hover {
+  background: #f1f5f9;
+  border-color: #94a3b8;
+}
+
+.account-name-edit {
+  gap: 6px;
+}
+
+.account-name-edit input {
+  width: min(220px, 100%);
+  min-width: 0;
+  box-sizing: border-box;
+  padding: 7px 10px;
+  border: 1px solid #cbd5e1;
+  border-radius: 9px;
+  background: #ffffff;
+  color: #0f172a;
+  font-size: 16px !important;
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+.account-name-edit .btn {
+  padding: 6px 10px;
+  font-size: 0.72rem;
+}
+
+/* ---- Activity date filter + top pagination ---------------------------- */
+.account-activity-open {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: #0f172a;
+  background: #ffffff;
+  border: 1px solid #cbd5e1;
+  font-weight: 750;
+  white-space: nowrap;
+}
+
+.account-activity-open:hover {
+  color: #0f172a;
+  background: #f1f5f9;
+  border-color: #94a3b8;
+}
+
+.activity-filter-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-bottom: 10px;
+  padding: 10px;
+  border: 1px solid #e2e8f0;
+  border-radius: 13px;
+  background: #f8fafc;
+}
+
+.activity-filter-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  min-width: 0;
+}
+
+.activity-filter-pill {
+  appearance: none;
+  -webkit-appearance: none;
+  padding: 6px 10px;
+  border: 1px solid #cbd5e1;
+  border-radius: 999px;
+  background: #ffffff;
+  color: #475569;
+  font: inherit;
+  font-size: 0.72rem;
+  font-weight: 750;
+  cursor: pointer;
+}
+
+.activity-filter-pill:hover {
+  background: #f1f5f9;
+  color: #0f172a;
+}
+
+.activity-filter-pill.is-active {
+  border-color: #0f172a;
+  background: #0f172a;
+  color: #ffffff;
+}
+
+.activity-date-range {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+
+.activity-date-range label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  color: #64748b;
+  font-size: 0.7rem;
+  font-weight: 700;
+}
+
+.activity-date-range input {
+  width: 132px;
+  min-width: 0;
+  box-sizing: border-box;
+  padding: 6px 8px;
+  border: 1px solid #cbd5e1;
+  border-radius: 9px;
+  background: #ffffff;
+  color: #0f172a;
+  font-size: 16px !important;
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+.activity-pagination {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-bottom: 8px;
+  padding: 8px 0 10px;
+  border-bottom: 1px solid #e2e8f0;
+}
+
+.activity-pagination-summary {
+  color: #64748b;
+  font-size: 0.76rem;
+  font-weight: 650;
+}
+
+.activity-pagination-divider {
+  color: #cbd5e1;
+  font-size: 0.72rem;
+}
+
+.activity-pagination-controls {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+
+.activity-page-btn {
+  appearance: none;
+  -webkit-appearance: none;
+  min-width: 30px;
+  padding: 5px 8px;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  background: #ffffff;
+  color: #0f172a;
+  font: inherit;
+  font-size: 0.72rem;
+  font-weight: 750;
+  cursor: pointer;
+}
+
+.activity-page-btn:hover:not(:disabled) {
+  background: #f1f5f9;
+}
+
+.activity-page-btn.is-active {
+  border-color: #0f172a;
+  background: #0f172a;
+  color: #ffffff;
+}
+
+.activity-page-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.activity-page-ellipsis {
+  padding: 0 2px;
+  color: #64748b;
+  font-size: 0.75rem;
+}
+
+/* ---- Billing ---------------------------------------------------------- */
+.account-billing-summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  flex-wrap: wrap;
+  padding: 16px 18px;
+  border: 1px solid #e2e8f0;
+  border-radius: 16px;
+  background: #ffffff;
+  color: #0f172a;
+  box-shadow: 0 24px 50px -40px rgba(2, 6, 23, 0.85);
+}
+
+.billing-summary-item {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.billing-summary-item > span {
+  color: #64748b;
+  font-size: 0.7rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.billing-summary-item strong {
+  color: #0f172a;
+  font-size: 1.3rem;
+  font-weight: 850;
+  line-height: 1.15;
+  overflow-wrap: anywhere;
+}
+
+.billing-summary-item small {
+  color: #64748b;
+  font-size: 0.72rem;
+  font-weight: 650;
+}
+
+.account-billing-cta {
+  flex: 0 0 auto;
+}
+
+.billing-table {
+  display: grid;
+}
+
+.billing-row {
+  display: grid;
+  grid-template-columns: 1.1fr 2fr 0.75fr 0.95fr 0.8fr;
+  align-items: center;
+  gap: 12px;
+  padding: 11px 0;
+  border-bottom: 1px solid #e2e8f0;
+  color: #0f172a;
+  font-size: 0.82rem;
+}
+
+.billing-row:last-child {
+  border-bottom: 0;
+}
+
+.billing-row--head {
+  padding-top: 0;
+  color: #64748b;
+  font-size: 0.7rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.billing-cell {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.billing-cell--desc {
+  font-weight: 650;
+}
+
+.billing-cell--date {
+  color: #475569;
+}
+
+.account-status.is-paid {
+  border-color: #a7f3d0;
+  background: #ecfdf5;
+  color: #047857;
+}
+
+.account-status.is-bonus {
+  border-color: #99f6e4;
+  background: #f0fdfa;
+  color: #0f766e;
+}
+
+.account-status.is-pending {
+  border-color: #fde68a;
+  background: #fffbeb;
+  color: #b45309;
+}
+
+.account-billing-empty {
+  background: #f8fafc;
+}
+
+/* Scoped iOS input guard for every new account control. */
+.account-page input,
+.account-page select,
+.account-page textarea {
+  font-size: 16px !important;
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+@media (max-width: 767px) {
+  /* Four tabs across the top, no horizontal overflow. */
+  .account-sidebar {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+
+  .summary-row {
+    flex-direction: row;
+    align-items: flex-start;
+    gap: 12px;
+  }
+
+  .summary-value {
+    margin-left: auto;
+    max-width: 70%;
+    justify-content: flex-end;
+    text-align: right;
+  }
+
+  .summary-value--email {
+    max-width: 68%;
+  }
+
+  .account-name-edit {
+    max-width: 78%;
+    justify-content: flex-end;
+  }
+
+  .account-name-edit input {
+    width: 100%;
+  }
+
+  .activity-date-range {
+    width: 100%;
+  }
+
+  .activity-date-range label {
+    flex: 1 1 120px;
+  }
+
+  .activity-date-range input {
+    width: 100%;
+  }
+
+  .activity-pagination {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .billing-row {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px 12px;
+    margin-bottom: 8px;
+    padding: 12px;
+    border: 1px solid #e2e8f0;
+    border-radius: 12px;
+  }
+
+  .billing-row--head {
+    display: none;
+  }
+
+  .billing-cell {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+
+  .billing-cell::before {
+    content: attr(data-label);
+    color: #64748b;
+    font-size: 0.64rem;
+    font-weight: 800;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+  }
+
+  .billing-cell--desc {
+    grid-column: 1 / -1;
+  }
+
+  .account-billing-summary {
+    align-items: stretch;
+  }
+
+  .account-billing-summary .billing-summary-item {
+    flex: 1 1 140px;
+  }
+
+  .account-billing-cta {
+    width: 100%;
+  }
+}
+
+@media (max-width: 420px) {
+  .account-tab-copy strong {
+    font-size: 0.66rem;
+  }
+
+  .activity-filter-pill {
+    font-size: 0.68rem;
+  }
+}

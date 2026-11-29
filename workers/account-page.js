@@ -24,7 +24,9 @@
     API_BASE + '/auth/change-password';
   var LOGOUT_ALL_URL =
     CFG.logoutAllUrl || CFG.AUTH_LOGOUT_ALL_URL || API_BASE + '/auth/logout-all';
+  var UPDATE_PROFILE_URL = CFG.updateProfileUrl || API_BASE + '/account/profile';
   var TAB_KEY = 'lw_account_tab_v1';
+  var ACTIVITY_PAGE_SIZE = 5;
 
   var AVATARS =
     LW.AVATARS && LW.AVATARS.length
@@ -50,13 +52,16 @@
     security:
       '<svg viewBox="0 0 24 24" width="19" height="19" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 4.8 6v5.1c0 4.5 3 8.1 7.2 9.9 4.2-1.8 7.2-5.4 7.2-9.9V6L12 3Z"/><path d="m9 12 2.1 2.1L15.3 10"/></svg>',
     activity:
-      '<svg viewBox="0 0 24 24" width="19" height="19" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19V5"/><path d="M4 19h16"/><path d="m7 15 3.2-3.6 3 2.2L20 7"/></svg>'
+      '<svg viewBox="0 0 24 24" width="19" height="19" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19V5"/><path d="M4 19h16"/><path d="m7 15 3.2-3.6 3 2.2L20 7"/></svg>',
+    billing:
+      '<svg viewBox="0 0 24 24" width="19" height="19" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5.5" width="18" height="13" rx="2.5"/><path d="M3 10h18"/><path d="M7 15h4"/></svg>'
   };
 
   var TABS = [
     { id: 'profile', label: 'Profile', hint: 'Avatar, name & wallet' },
     { id: 'security', label: 'Security', hint: 'Sessions & password' },
-    { id: 'activity', label: 'Activity', hint: 'Runs & watches' }
+    { id: 'activity', label: 'Activity', hint: 'Runs & watches' },
+    { id: 'billing', label: 'Billing', hint: 'Top-ups & USD receipts' }
   ];
 
   var JOB_LABELS = [
@@ -76,7 +81,11 @@
     loading: false,
     error: '',
     avatarId: 'mochi-circle',
-    requestSeq: 0
+    requestSeq: 0,
+    activityFilter: 'all',
+    activityFrom: '',
+    activityTo: '',
+    activityPage: 1
   };
 
   /* ---------------------------------------------------------------- helpers */
@@ -90,11 +99,12 @@
 
   function esc(value) {
     if (LW.escapeHtml) return LW.escapeHtml(String(value == null ? '' : value));
+    var amp = String.fromCharCode(38);
     return String(value == null ? '' : value)
-      .replace(/&/g, '&')
-      .replace(/</g, '<')
-      .replace(/>/g, '>')
-      .replace(/"/g, '"');
+      .replace(/&/g, amp + 'amp;')
+      .replace(/</g, amp + 'lt;')
+      .replace(/>/g, amp + 'gt;')
+      .replace(/"/g, amp + 'quot;');
   }
 
   function toast(message, tone) {
@@ -276,6 +286,24 @@
         : 'Email & Password';
 
     var recentRaw = pick(['recent_activity', 'recentActivity', 'activity']);
+    var runsRaw = pick([
+      'runs',
+      'executions',
+      'activity_history',
+      'activityHistory',
+      'run_history',
+      'history'
+    ]);
+    var billingRaw = pick([
+      'billing_history',
+      'billingHistory',
+      'topup_history',
+      'top_up_history',
+      'topups',
+      'top_ups',
+      'payments',
+      'orders'
+    ]);
 
     return {
       id: String(pick(['id', 'user_id']) || ''),
@@ -293,7 +321,9 @@
       last_login_at: pick(['last_login_at', 'last_login', 'lastLoginAt', 'last_sign_in_at']) || '',
       active_watches: toNumber(pick(['active_watches', 'activeWatches', 'active_watch_count'])),
       total_runs: toNumber(pick(['total_runs', 'totalRuns', 'runs_total'])),
-      recent_activity: Array.isArray(recentRaw) ? recentRaw : []
+      recent_activity: Array.isArray(recentRaw) ? recentRaw : [],
+      runs: Array.isArray(runsRaw) ? runsRaw : [],
+      billing_history: Array.isArray(billingRaw) ? billingRaw : []
     };
   }
 
@@ -331,16 +361,47 @@
     return s.charAt(0).toUpperCase() + s.slice(1);
   }
 
+  function parseDateMs(value) {
+    if (value === null || value === undefined || value === '') return null;
+    if (typeof value === 'number') return Number.isFinite(value) ? value : null;
+    var ms = new Date(value).getTime();
+    return Number.isFinite(ms) ? ms : null;
+  }
+
+  function startOfDayMs(date) {
+    return new Date(
+      date.getFullYear(),
+      date.getMonth(),
+      date.getDate(),
+      0,
+      0,
+      0,
+      0
+    ).getTime();
+  }
+
+  function endOfDayMs(date) {
+    return new Date(
+      date.getFullYear(),
+      date.getMonth(),
+      date.getDate(),
+      23,
+      59,
+      59,
+      999
+    ).getTime();
+  }
+
   function compactRecentFromState() {
     var s = LW.state || {};
     var items = [];
-    var now = Date.now();
 
     JOB_LABELS.forEach(function (entry) {
       var job = s[entry[0]];
       if (!job || typeof job !== 'object') return;
       if (!job.job_id && !job.status) return;
       items.push({
+        id: job.job_id || job.run_id || '',
         title: entry[1],
         detail: job.file_name || job.url || job.website || job.email || '',
         status: job.status || job.state || 'queued',
@@ -354,53 +415,141 @@
       });
     });
 
-    var subs = Array.isArray(s.subscriptions) ? s.subscriptions : [];
-    subs.forEach(function (sub) {
-      if (!sub || typeof sub !== 'object') return;
-      var expiresMs = sub.expiresAt ? new Date(sub.expiresAt).getTime() : NaN;
-      var active = Number.isFinite(expiresMs) ? expiresMs > now : false;
-      items.push({
-        title: 'Stock brief watch',
-        detail: Array.isArray(sub.watchlist) ? sub.watchlist.join(' · ') : '',
-        status: active ? 'active' : 'expired',
-        at: sub.startedAt || sub.createdAt || sub.expiresAt || ''
-      });
-    });
-
-    items.sort(function (a, b) {
-      var am = a.at ? new Date(a.at).getTime() : 0;
-      var bm = b.at ? new Date(b.at).getTime() : 0;
-      return (Number.isFinite(bm) ? bm : 0) - (Number.isFinite(am) ? am : 0);
-    });
-
     return items;
   }
 
-  function activityItems(data) {
-    var fromMe = Array.isArray(data.recent_activity) ? data.recent_activity : [];
-    if (fromMe.length) {
-      return fromMe
-        .map(function (item) {
-          if (typeof item === 'string') {
-            return { title: item, detail: '', status: '', at: '' };
-          }
-          item = item || {};
-          return {
-            title:
-              item.title ||
-              item.label ||
-              item.agent_name ||
-              item.name ||
-              item.action ||
-              'Activity',
-            detail: item.detail || item.description || item.message || '',
-            status: item.status || item.state || '',
-            at: item.at || item.timestamp || item.created_at || item.occurred_at || ''
-          };
-        })
-        .slice(0, 8);
+  function normalizeActivityRow(item) {
+    if (typeof item === 'string') {
+      return { id: '', title: item, detail: '', status: '', at: '' };
     }
-    return compactRecentFromState().slice(0, 8);
+    item = item || {};
+    var title =
+      item.title ||
+      item.label ||
+      item.agent_name ||
+      item.agent ||
+      item.worker ||
+      item.name ||
+      item.action ||
+      item.type ||
+      item.description ||
+      item.message ||
+      'Activity';
+    return {
+      id: item.id || item.run_id || item.job_id || '',
+      title: title,
+      detail: item.detail || item.description || item.message || '',
+      status: item.status || item.state || item.run_status || '',
+      at:
+        item.at ||
+        item.timestamp ||
+        item.created_at ||
+        item.occurred_at ||
+        item.started_at ||
+        item.completed_at ||
+        item.updated_at ||
+        item.date ||
+        ''
+    };
+  }
+
+  /* Merge backend recent activity + all-run history + local worker state,
+     then sort newest-first. Pagination is applied later. */
+  function activityItems(data) {
+    var merged = [];
+    function add(list) {
+      if (!Array.isArray(list)) return;
+      list.forEach(function (item) {
+        if (item) merged.push(normalizeActivityRow(item));
+      });
+    }
+
+    add(data.recent_activity);
+    add(data.runs);
+    add(compactRecentFromState());
+
+    var seen = {};
+    var unique = [];
+    merged.forEach(function (item) {
+      var key = item.id
+        ? 'id:' + item.id
+        : String(item.title) + '|' + String(item.at);
+      if (seen[key]) return;
+      seen[key] = true;
+      unique.push(item);
+    });
+
+    unique.sort(function (a, b) {
+      var am = parseDateMs(a.at);
+      var bm = parseDateMs(b.at);
+      return (bm === null ? 0 : bm) - (am === null ? 0 : am);
+    });
+
+    return unique;
+  }
+
+  function filterActivityByDate(items) {
+    var mode = state.activityFilter;
+    if (mode === 'all') return items.slice();
+
+    var now = new Date();
+    var nowMs = now.getTime();
+    var fromMs = null;
+    var toMs = null;
+
+    if (mode === 'today') {
+      fromMs = startOfDayMs(now);
+      toMs = endOfDayMs(now);
+    } else if (mode === '7') {
+      fromMs = nowMs - 7 * 86400000;
+      toMs = nowMs;
+    } else if (mode === '30') {
+      fromMs = nowMs - 30 * 86400000;
+      toMs = nowMs;
+    } else if (mode === 'custom') {
+      if (state.activityFrom) {
+        var from = new Date(state.activityFrom + 'T00:00:00');
+        if (!isNaN(from.getTime())) fromMs = from.getTime();
+      }
+      if (state.activityTo) {
+        var to = new Date(state.activityTo + 'T00:00:00');
+        if (!isNaN(to.getTime())) toMs = endOfDayMs(to);
+      }
+    }
+
+    if (fromMs === null && toMs === null) return items.slice();
+
+    return items.filter(function (item) {
+      var ms = parseDateMs(item.at);
+      if (ms === null) return false;
+      if (fromMs !== null && ms < fromMs) return false;
+      if (toMs !== null && ms > toMs) return false;
+      return true;
+    });
+  }
+
+  function activityView(data) {
+    var all = activityItems(data);
+    var filtered = filterActivityByDate(all);
+    var total = filtered.length;
+    var totalPages = Math.max(1, Math.ceil(total / ACTIVITY_PAGE_SIZE));
+    var page = Math.min(Math.max(1, Number(state.activityPage) || 1), totalPages);
+    state.activityPage = page;
+
+    var start = (page - 1) * ACTIVITY_PAGE_SIZE;
+    var rows = filtered.slice(start, start + ACTIVITY_PAGE_SIZE);
+
+    return {
+      all: all,
+      filtered: filtered,
+      total: total,
+      totalPages: totalPages,
+      page: page,
+      start: start,
+      rows: rows,
+      from: total ? start + 1 : 0,
+      to: total ? start + rows.length : 0
+    };
   }
 
   function summaryStats(data) {
@@ -414,13 +563,107 @@
     var activeWatches =
       data.active_watches === null ? activeSubs.length : data.active_watches;
     var totalRuns =
-      data.total_runs === null ? compactRecentFromState().length : data.total_runs;
+      data.total_runs === null ? activityItems(data).length : data.total_runs;
 
     return {
       activeWatches: activeWatches,
       totalRuns: totalRuns,
       credits: data.credits
     };
+  }
+
+  /* --------------------------------------------------------------- billing */
+  function billingField(row, keys) {
+    for (var i = 0; i < keys.length; i += 1) {
+      var value = row[keys[i]];
+      if (value !== undefined && value !== null && value !== '') return value;
+    }
+    return undefined;
+  }
+
+  function moneyNumber(value) {
+    if (value === null || value === undefined || value === '') return null;
+    if (typeof value === 'number') return Number.isFinite(value) ? value : null;
+    var n = Number(String(value).replace(/[^0-9.-]/g, ''));
+    return Number.isFinite(n) ? n : null;
+  }
+
+  function formatUsd(value, withSuffix) {
+    var n = moneyNumber(value);
+    var amount = n === null ? 0 : n;
+    return '$' + amount.toFixed(2) + (withSuffix ? ' USD' : '');
+  }
+
+  function billingRows(data) {
+    var source = Array.isArray(data.billing_history) ? data.billing_history : [];
+    var rows = source
+      .map(function (row) {
+        row = row || {};
+        var rawStatus = String(
+          billingField(row, ['status', 'payment_status', 'state', 'paymentStatus']) || ''
+        ).toLowerCase();
+        var type = String(billingField(row, ['type', 'kind', 'category']) || '').toLowerCase();
+        var isBonus =
+          row.is_bonus === true ||
+          row.bonus === true ||
+          /bonus/.test(rawStatus) ||
+          /bonus/.test(type);
+        var isPending = /pending|processing|awaiting|unpaid/.test(rawStatus);
+        var status = isBonus ? 'Bonus' : isPending ? 'Pending' : 'Paid';
+        var tone = isBonus ? 'is-bonus' : isPending ? 'is-pending' : 'is-paid';
+        var amount = moneyNumber(
+          billingField(row, ['amount_usd', 'amount', 'total_usd', 'total', 'price', 'usd'])
+        );
+        var credits = toNumber(
+          billingField(row, [
+            'credits',
+            'credits_granted',
+            'credit_amount',
+            'credits_added',
+            'amount_credits'
+          ])
+        );
+        var at =
+          billingField(row, [
+            'date',
+            'paid_at',
+            'created_at',
+            'purchased_at',
+            'processed_at',
+            'timestamp'
+          ]) || '';
+        return {
+          date: at,
+          description:
+            billingField(row, ['description', 'pack_name', 'pack', 'plan', 'title', 'name', 'product']) ||
+            'Credit top-up',
+          credits: credits === null ? 0 : credits,
+          amount: amount,
+          status: status,
+          tone: tone
+        };
+      })
+      .filter(function (row) {
+        return !!row;
+      });
+
+    rows.sort(function (a, b) {
+      var am = parseDateMs(a.date);
+      var bm = parseDateMs(b.date);
+      return (bm === null ? 0 : bm) - (am === null ? 0 : am);
+    });
+
+    return rows;
+  }
+
+  function billingTotal(rows) {
+    var total = 0;
+    rows.forEach(function (row) {
+      if (row.status !== 'Pending' && typeof row.amount === 'number') {
+        total += row.amount;
+      }
+    });
+    return total;
   }
 
   /* -------------------------------------------------------------- markup */
@@ -500,7 +743,7 @@
       avatarMarkup(selectedId, 'avatar--preview') +
       '      </div>' +
       '      <div class="account-profile-identity">' +
-      '        <strong>' +
+      '        <strong id="accountHeroName">' +
       esc(name) +
       '</strong>' +
       '        <span>' +
@@ -514,18 +757,39 @@
       '        </div>' +
       '      </div>' +
       '    </div>' +
-      '    <div class="account-field-list">' +
-      '      <div class="account-field-row"><span>Display Name</span><strong>' +
+      '    <div class="account-field-list profile-summary-list">' +
+      '      <div class="summary-row">' +
+      '        <span class="summary-label">Display Name</span>' +
+      '        <div class="summary-value" id="accountNameDisplay">' +
+      '          <strong class="account-display-name" id="accountDisplayNameValue">' +
       esc(name) +
-      '</strong></div>' +
-      '      <div class="account-field-row"><span>Email</span><div class="account-field-inline"><strong>' +
+      '</strong>' +
+      '          <button type="button" class="account-inline-edit" id="accountNameEdit">Edit</button>' +
+      '        </div>' +
+      '        <div class="summary-value account-name-edit" id="accountNameEditor" hidden>' +
+      '          <input type="text" id="accountNameInput" maxlength="60" autocomplete="name" aria-label="Display name" value="' +
+      esc(name) +
+      '" />' +
+      '          <button type="button" class="btn btn-primary btn-sm" id="accountNameSave">Save</button>' +
+      '          <button type="button" class="btn btn-ghost btn-sm" id="accountNameCancel">Cancel</button>' +
+      '        </div>' +
+      '      </div>' +
+      '      <p class="form-error" id="accountNameError" role="alert" hidden></p>' +
+      '      <div class="summary-row">' +
+      '        <span class="summary-label">Email</span>' +
+      '        <div class="summary-value summary-value--email">' +
+      '          <strong>' +
       esc(data.email || '—') +
       '</strong>' +
       verifiedBadge(data, true) +
-      '</div></div>' +
-      '      <div class="account-field-row"><span>Sign-in Method</span><strong>' +
+      '        </div>' +
+      '      </div>' +
+      '      <div class="summary-row">' +
+      '        <span class="summary-label">Sign-in Method</span>' +
+      '        <div class="summary-value"><strong>' +
       esc(data.sign_in_method) +
       '</strong></div>' +
+      '      </div>' +
       '    </div>' +
       '  </section>' +
 
@@ -657,15 +921,119 @@
     );
   }
 
+  function activityFilterMarkup() {
+    var presets = [
+      ['all', 'All Dates'],
+      ['today', 'Today'],
+      ['7', 'Last 7 Days'],
+      ['30', 'Last 30 Days']
+    ];
+    var pills = presets
+      .map(function (preset) {
+        var active = state.activityFilter === preset[0];
+        return (
+          '<button type="button" class="activity-filter-pill' +
+          (active ? ' is-active' : '') +
+          '" data-activity-filter="' +
+          preset[0] +
+          '" aria-pressed="' +
+          (active ? 'true' : 'false') +
+          '">' +
+          esc(preset[1]) +
+          '</button>'
+        );
+      })
+      .join('');
+
+    return (
+      '<div class="activity-filter-bar">' +
+      '  <div class="activity-filter-pills" role="group" aria-label="Filter activity by date">' +
+      pills +
+      '  </div>' +
+      '  <div class="activity-date-range">' +
+      '    <label><span>From</span><input type="date" id="accountActivityFrom" aria-label="From date" value="' +
+      esc(state.activityFrom) +
+      '" /></label>' +
+      '    <label><span>To</span><input type="date" id="accountActivityTo" aria-label="To date" value="' +
+      esc(state.activityTo) +
+      '" /></label>' +
+      '  </div>' +
+      '</div>'
+    );
+  }
+
+  function pageNumbers(current, total) {
+    if (total <= 7) {
+      var all = [];
+      for (var i = 1; i <= total; i += 1) all.push(i);
+      return all;
+    }
+    var pages = [1];
+    var start = Math.max(2, current - 1);
+    var end = Math.min(total - 1, current + 1);
+    if (start > 2) pages.push('…');
+    for (var p = start; p <= end; p += 1) pages.push(p);
+    if (end < total - 1) pages.push('…');
+    pages.push(total);
+    return pages;
+  }
+
+  function activityPaginationMarkup(view) {
+    var pageButtons = pageNumbers(view.page, view.totalPages)
+      .map(function (page) {
+        if (page === '…') {
+          return '<span class="activity-page-ellipsis" aria-hidden="true">…</span>';
+        }
+        var active = page === view.page;
+        return (
+          '<button type="button" class="activity-page-btn' +
+          (active ? ' is-active' : '') +
+          '" data-activity-page="' +
+          page +
+          '" aria-current="' +
+          (active ? 'page' : 'false') +
+          '">' +
+          page +
+          '</button>'
+        );
+      })
+      .join('');
+
+    return (
+      '<div class="activity-pagination">' +
+      '  <span class="activity-pagination-summary">Showing ' +
+      view.from +
+      '–' +
+      view.to +
+      ' of ' +
+      view.total +
+      '</span>' +
+      '  <span class="activity-pagination-divider" aria-hidden="true">|</span>' +
+      '  <div class="activity-pagination-controls">' +
+      '    <button type="button" class="activity-page-btn" data-activity-page="prev"' +
+      (view.page <= 1 ? ' disabled' : '') +
+      '>← Prev</button>' +
+      pageButtons +
+      '    <button type="button" class="activity-page-btn" data-activity-page="next"' +
+      (view.page >= view.totalPages ? ' disabled' : '') +
+      '>Next →</button>' +
+      '  </div>' +
+      '</div>'
+    );
+  }
+
   function activityMarkup(data) {
     var stats = summaryStats(data);
-    var items = activityItems(data);
-    var list = items.length
-      ? items.map(activityRowMarkup).join('')
+    var view = activityView(data);
+    var list = view.rows.length
+      ? view.rows.map(activityRowMarkup).join('')
       : '<div class="account-empty">' +
-        '<strong>No recent activity yet</strong>' +
-        '<p>Run your first worker and your activity history will appear here.</p>' +
-        '<a class="btn btn-primary btn-sm" href="#agents">Explore AI Agents</a>' +
+        (state.activityFilter === 'all'
+          ? '<strong>No recent activity yet</strong>' +
+            '<p>Run your first worker and your activity history will appear here.</p>' +
+            '<a class="btn btn-primary btn-sm" href="#agents">Explore AI Agents</a>'
+          : '<strong>No activity in this date range</strong>' +
+            '<p>Try a wider range or switch back to All Dates.</p>') +
         '</div>';
 
     return (
@@ -686,12 +1054,89 @@
       '</div>' +
       '<section class="account-card">' +
       '  <div class="account-card-head">' +
-      '    <div><h3>Recent Activity</h3><p>Your latest LiteWork runs and watches.</p></div>' +
-      '    <a class="btn btn-ghost btn-sm" href="#plans" id="accountOpenPlans">Open Full My Activity →</a>' +
+      '    <div><h3>Recent Activity</h3><p>All executed runs, newest first.</p></div>' +
+      '    <a class="btn btn-sm account-activity-open" href="#plans" id="accountOpenPlans">Open Full My Activity →</a>' +
       '  </div>' +
+      activityFilterMarkup() +
+      activityPaginationMarkup(view) +
       '  <div class="account-activity-list">' +
       list +
       '  </div>' +
+      '</section>'
+    );
+  }
+
+  function billingRowMarkup(row) {
+    return (
+      '<div class="billing-row" role="row">' +
+      '  <span class="billing-cell billing-cell--date" role="cell" data-label="Date">' +
+      esc(row.date ? formatDate(row.date) : '—') +
+      '</span>' +
+      '  <span class="billing-cell billing-cell--desc" role="cell" data-label="Description / Pack">' +
+      esc(row.description) +
+      '</span>' +
+      '  <span class="billing-cell" role="cell" data-label="Credits">' +
+      esc(row.credits) +
+      '</span>' +
+      '  <span class="billing-cell" role="cell" data-label="Amount (USD)">' +
+      esc(formatUsd(row.amount)) +
+      '</span>' +
+      '  <span class="billing-cell" role="cell" data-label="Status">' +
+      '<span class="account-status ' +
+      row.tone +
+      '">' +
+      esc(row.status) +
+      '</span></span>' +
+      '</div>'
+    );
+  }
+
+  function billingMarkup(data) {
+    var rows = billingRows(data);
+    var total = billingTotal(rows);
+
+    var history = rows.length
+      ? '<div class="billing-table" role="table" aria-label="Billing and top-up history">' +
+        '  <div class="billing-row billing-row--head" role="row">' +
+        '    <span role="columnheader">Date</span>' +
+        '    <span role="columnheader">Description / Pack</span>' +
+        '    <span role="columnheader">Credits</span>' +
+        '    <span role="columnheader">Amount (USD)</span>' +
+        '    <span role="columnheader">Status</span>' +
+        '  </div>' +
+        rows.map(billingRowMarkup).join('') +
+        '</div>'
+      : '<div class="account-empty account-billing-empty">' +
+        '<strong>No paid top-ups yet.</strong>' +
+        ' ' +
+        '<p>Card & bank transfer billing is being finalized — your USD receipts and credit grants will appear here automatically.</p>' +
+        '</div>';
+
+    return (
+      '<div class="account-panel-head">' +
+      '  <h2>Billing</h2>' +
+      '  <p>Top-ups and USD receipts for your LiteWork credit wallet.</p>' +
+      '</div>' +
+      '<div class="account-billing-summary">' +
+      '  <div class="billing-summary-item">' +
+      '    <span>Current Balance</span>' +
+      '    <strong>' +
+      esc(data.credits) +
+      ' <small>Credits</small></strong>' +
+      '  </div>' +
+      '  <div class="billing-summary-item">' +
+      '    <span>Total Top-Ups</span>' +
+      '    <strong>' +
+      esc(formatUsd(total, true)) +
+      '</strong>' +
+      '  </div>' +
+      '  <a class="btn btn-primary account-billing-cta" href="#topup">Top Up Credits</a>' +
+      '</div>' +
+      '<section class="account-card">' +
+      '  <div class="account-card-head">' +
+      '    <div><h3>Billing & Top-Up History</h3><p>USD receipts and credit grants from your account.</p></div>' +
+      '  </div>' +
+      history +
       '</section>'
     );
   }
@@ -703,7 +1148,9 @@
           ? profileMarkup(data)
           : tab.id === 'security'
           ? securityMarkup(data)
-          : activityMarkup(data);
+          : tab.id === 'activity'
+          ? activityMarkup(data)
+          : billingMarkup(data);
       return (
         '<div class="account-panel" id="accountPanel-' +
         tab.id +
@@ -821,6 +1268,124 @@
       if (mark) mark.textContent = ok ? '✓' : '✗';
     });
     return allGood;
+  }
+
+  function applyDisplayName(name) {
+    var next = String(name || '').trim();
+    if (!next) return;
+    if (state.data) state.data.name = next;
+    if (LW.user) LW.user.name = next;
+    var hero = $('#accountHeroName');
+    if (hero) hero.textContent = next;
+    var value = $('#accountDisplayNameValue');
+    if (value) value.textContent = next;
+    var navName = document.getElementById('navUserName');
+    if (navName) navName.textContent = next;
+  }
+
+  function bindProfileName() {
+    var edit = $('#accountNameEdit');
+    var display = $('#accountNameDisplay');
+    var editor = $('#accountNameEditor');
+    var input = $('#accountNameInput');
+    var save = $('#accountNameSave');
+    var cancel = $('#accountNameCancel');
+    var errEl = $('#accountNameError');
+    if (!edit || !display || !editor || !input || !save || !cancel) return;
+
+    function closeEditor() {
+      editor.hidden = true;
+      display.hidden = false;
+      setError(errEl, '');
+    }
+
+    function openEditor() {
+      input.value = state.data ? state.data.name || '' : '';
+      display.hidden = true;
+      editor.hidden = false;
+      setError(errEl, '');
+      input.focus();
+      input.select();
+    }
+
+    function submitName() {
+      var name = String(input.value || '').trim();
+      if (!name) {
+        setError(errEl, 'Enter a display name.');
+        input.focus();
+        return;
+      }
+      if (name.length > 60) {
+        setError(errEl, 'Display name must be 60 characters or fewer.');
+        input.focus();
+        return;
+      }
+
+      setError(errEl, '');
+      save.disabled = true;
+      cancel.disabled = true;
+      save.textContent = 'Saving…';
+
+      LW.apiFetch(UPDATE_PROFILE_URL, {
+        method: 'POST',
+        body: JSON.stringify({ name: name, display_name: name })
+      })
+        .then(function (response) {
+          return readJson(response).then(function (body) {
+            if (response.status === 401) {
+              handleSignedOut();
+              return;
+            }
+            if (!response.ok || (body && body.ok === false)) {
+              throw requestError(
+                response,
+                body,
+                'Could not update your display name.'
+              );
+            }
+
+            var saved = name;
+            if (body) {
+              saved =
+                body.name ||
+                body.display_name ||
+                (body.user && (body.user.name || body.user.display_name)) ||
+                (body.data &&
+                  (body.data.name ||
+                    (body.data.user &&
+                      (body.data.user.name || body.data.user.display_name)))) ||
+                name;
+            }
+
+            applyDisplayName(saved);
+            closeEditor();
+            toast('Display name updated.', 'success');
+          });
+        })
+        .catch(function (err) {
+          setError($('#accountNameError'), friendlyError(err));
+        })
+        .then(function () {
+          if (document.contains(save)) {
+            save.disabled = false;
+            cancel.disabled = false;
+            save.textContent = 'Save';
+          }
+        });
+    }
+
+    edit.addEventListener('click', openEditor);
+    cancel.addEventListener('click', closeEditor);
+    save.addEventListener('click', submitName);
+    input.addEventListener('keydown', function (event) {
+      if (event.key === 'Enter') {
+        event.preventDefault();
+        submitName();
+      } else if (event.key === 'Escape') {
+        event.preventDefault();
+        closeEditor();
+      }
+    });
   }
 
   function bindAvatar() {
@@ -1035,6 +1600,61 @@
     });
   }
 
+  function bindBilling() {
+    /* Billing is a read-only receipt view; its CTAs use normal hash routing. */
+  }
+
+  function bindActivity() {
+    $$('[data-activity-filter]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        var next = btn.getAttribute('data-activity-filter');
+        state.activityFilter = next;
+        state.activityFrom = '';
+        state.activityTo = '';
+        state.activityPage = 1;
+        render();
+      });
+    });
+
+    var from = $('#accountActivityFrom');
+    if (from) {
+      from.addEventListener('change', function () {
+        state.activityFrom = from.value || '';
+        state.activityTo = state.activityTo || '';
+        state.activityFilter =
+          state.activityFrom || state.activityTo ? 'custom' : 'all';
+        state.activityPage = 1;
+        render();
+      });
+    }
+
+    var to = $('#accountActivityTo');
+    if (to) {
+      to.addEventListener('change', function () {
+        state.activityTo = to.value || '';
+        state.activityFrom = state.activityFrom || '';
+        state.activityFilter =
+          state.activityFrom || state.activityTo ? 'custom' : 'all';
+        state.activityPage = 1;
+        render();
+      });
+    }
+
+    $$('[data-activity-page]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        if (btn.disabled || !state.data) return;
+        var value = btn.getAttribute('data-activity-page');
+        var view = activityView(state.data);
+        var page = view.page;
+        if (value === 'prev') page = Math.max(1, view.page - 1);
+        else if (value === 'next') page = Math.min(view.totalPages, view.page + 1);
+        else page = Number(value) || 1;
+        state.activityPage = page;
+        render();
+      });
+    });
+  }
+
   function bind() {
     $$('[data-account-tab]').forEach(function (btn) {
       btn.addEventListener('click', function () {
@@ -1042,8 +1662,11 @@
       });
     });
 
+    bindProfileName();
     bindAvatar();
     bindSecurity();
+    bindActivity();
+    bindBilling();
   }
 
   /* --------------------------------------------------------------- loading */
