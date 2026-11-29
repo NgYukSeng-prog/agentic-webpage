@@ -1074,7 +1074,8 @@
 
   /* ============= F. RESULTS — #view-ai-news-results ====================== */
 
-  var RING_CIRCUMFERENCE = 2 * Math.PI * 52;
+  /* Canonical Lead Scraper ring: r=58 inside a 140×140 viewBox. */
+  var RING_CIRCUMFERENCE = 2 * Math.PI * 58;
 
   function platformClass(platform) {
     var key = String(platform || '').toLowerCase();
@@ -1148,7 +1149,7 @@
         job.keywords.join(' · ');
     }
 
-    /* --- Status ring ------------------------------------------------ */
+    /* --- Canonical dark-glass ring card (matches #view-scraper-results) */
     var percent = Math.max(4, Math.min(100, (daysSent / total) * 100));
     var ringFill = $('#ainRingFill');
     if (ringFill) {
@@ -1157,23 +1158,25 @@
         'stroke-dashoffset',
         (RING_CIRCUMFERENCE - (RING_CIRCUMFERENCE * percent) / 100).toFixed(2)
       );
-      ringFill.setAttribute('stroke', active ? '#22c55e' : '#6366f1');
     }
+    var ringCard = $('#ainRingCard');
+    if (ringCard) ringCard.classList.toggle('is-complete', !active);
     var ringLabel = $('#ainRingLabel');
     if (ringLabel) ringLabel.textContent = 'Day ' + daysSent;
     var ringSub = $('#ainRingSub');
     if (ringSub) ringSub.textContent = 'of ' + total;
 
     var statusTitle = $('#ainStatusTitle');
-    if (statusTitle) statusTitle.textContent = statusText;
-    var statusNote = $('#ainStatusNote');
-    if (statusNote) {
-      statusNote.textContent =
-        job.itemsPerDay + ' news items per day · ' + daysSent + ' / ' + total + ' days sent · ' +
-        job.sources.map(sourceLabel).join(' · ');
+    if (statusTitle) {
+      statusTitle.textContent = active
+        ? 'Active · Day ' + daysSent + ' of ' + total
+        : 'Complete · ' + formatDate(job.expiresAt);
     }
-    var platformPill = $('#ainPlatformPill');
-    if (platformPill) platformPill.textContent = 'AI News Agent · ' + briefRef(job);
+    var ringNote = $('#ainRingNote');
+    if (ringNote) {
+      ringNote.textContent =
+        briefRef(job) + ' · ' + job.itemsPerDay + ' news / day · 07:00 MYT';
+    }
 
     /* --- Summary rows ---------------------------------------------- */
     var summary = $('#ainJobSummary');

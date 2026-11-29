@@ -939,6 +939,37 @@
         'Updated from your latest brief · 07:00 MYT.';
     }
 
+    /* --- Canonical dark-glass ring card (matches #view-scraper-results) -- */
+    var goldTotal = Number(job.durationDays) || 7;
+    var goldLeft = Math.max(0, Math.min(goldTotal, Number(job.daysLeft) || 0));
+    var goldPercent = Math.max(
+      4,
+      Math.min(100, ((goldTotal - goldLeft) / goldTotal) * 100)
+    );
+    var goldCircumference = 2 * Math.PI * 58;
+    var goldRing = $('#goldRingFill');
+    if (goldRing) {
+      goldRing.setAttribute('stroke-dasharray', goldCircumference.toFixed(2));
+      goldRing.setAttribute(
+        'stroke-dashoffset',
+        (goldCircumference - (goldCircumference * goldPercent) / 100).toFixed(2)
+      );
+    }
+    var goldRingCard = $('#goldRingCard');
+    if (goldRingCard) {
+      goldRingCard.classList.toggle('is-complete', job.status !== 'active');
+    }
+    var goldRingSub = $('#goldRingSub');
+    if (goldRingSub) {
+      goldRingSub.textContent = goldLeft + ' day' + (goldLeft === 1 ? '' : 's') + ' left';
+    }
+    var goldStatusText = $('#goldStatusText');
+    if (goldStatusText) goldStatusText.textContent = statusText;
+    var goldStatusBadge = $('#goldStatusBadge');
+    if (goldStatusBadge) {
+      goldStatusBadge.className = 'webhook-badge ' + (job.status === 'active' ? 'is-ok' : 'is-ok');
+    }
+
     /* --- Summary rows ---------------------------------------------- */
     var summary = $('#goldJobSummary');
     if (summary) {

@@ -9,7 +9,7 @@
   <meta property="og:title" content="LiteWork — Your Low-Cost AI Workforce" />
   <meta property="og:description" content="Five live AI workers: a 07:00 MYT stock brief, a B2B Excel lead scraper, an Invoice OCR agent, a Website & Email Lead Enricher and a Competitor Review Miner. Pay as you go with credits." />
   <meta property="og:type" content="website" />
-  <link rel="stylesheet" href="styles.css?v=79" />
+  <link rel="stylesheet" href="styles.css?v=80" />
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%2322D3EE'/%3E%3Cstop offset='0.52' stop-color='%236366F1'/%3E%3Cstop offset='1' stop-color='%23A855F7'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect x='1' y='1' width='30' height='30' rx='9' fill='url(%23g)'/%3E%3Cpath d='M19.4 4.6 9.2 17.4h4.55L12 26.9 23 14.2h-4.7z' fill='%2307131F'/%3E%3Ccircle cx='24.9' cy='7.4' r='1.05' fill='%23E0F2FE'/%3E%3C/svg%3E" />
 </head>
 <body>
@@ -3443,15 +3443,28 @@
 
         <div id="goldMain" hidden>
           <div class="scraper-grid">
-            <div class="panel job-card gold-hero-card">
+            <!-- Canonical dark-glass ring card (matches #view-scraper-results) -->
+            <div class="ring-card gold-ring-card" id="goldRingCard">
               <span class="gold-hero-label">Spot Gold · XAU / USD</span>
-              <div class="gold-hero-figure">
-                <strong id="goldHeroPrice">$0.00</strong>
-                <span class="gold-hero-unit">/ oz</span>
+              <div class="ring-wrap">
+                <svg class="ring" viewBox="0 0 140 140" role="img" aria-label="Gold brief days remaining">
+                  <circle class="ring-track" cx="70" cy="70" r="58" />
+                  <circle class="ring-fill" id="goldRingFill" cx="70" cy="70" r="58" transform="rotate(-90 70 70)" />
+                </svg>
+                <div class="ring-center">
+                  <strong id="goldHeroPrice">$0.00</strong>
+                  <span id="goldRingSub">days left</span>
+                </div>
               </div>
+              <span class="webhook-badge is-ok" id="goldStatusBadge">
+                <span class="webhook-dot" aria-hidden="true"></span>
+                <span class="webhook-text" id="goldStatusText">Active · 07:00 MYT Daily</span>
+              </span>
               <span class="gold-change" id="goldHeroChange">—</span>
-              <p class="gold-hero-note" id="goldHeroNote">Updated from your latest brief.</p>
-              <button type="button" class="btn btn-ghost gold-restart" onclick="window.openGoldModal(); return false;">Start Another Gold Brief</button>
+              <p class="ring-hint" id="goldHeroNote">Updated from your latest brief · 07:00 MYT.</p>
+              <div class="ain-ring-actions">
+                <button type="button" class="btn btn-ghost gold-restart" onclick="window.openGoldModal(); return false;">Start Another Gold Brief</button>
+              </div>
             </div>
 
             <div class="panel job-card">
@@ -3520,21 +3533,24 @@
 
         <div id="ainMain" hidden>
           <div class="scraper-grid">
-            <div class="panel job-card ain-status-card">
-              <div class="ain-ring-wrap">
-                <svg class="ain-ring" viewBox="0 0 120 120" role="img" aria-label="AI News brief delivery progress">
-                  <circle class="ain-ring-track" cx="60" cy="60" r="52" />
-                  <circle class="ain-ring-fill" id="ainRingFill" cx="60" cy="60" r="52"
-                    stroke-dasharray="326.73" stroke-dashoffset="326.73"
-                    transform="rotate(-90 60 60)" />
-                  <text class="ain-ring-label" id="ainRingLabel" x="60" y="58" text-anchor="middle">Day 1</text>
-                  <text class="ain-ring-sub" id="ainRingSub" x="60" y="76" text-anchor="middle">of 5</text>
+            <!-- Canonical dark-glass ring card (matches #view-scraper-results) -->
+            <div class="ring-card ain-ring-card" id="ainRingCard">
+              <div class="ring-wrap">
+                <svg class="ring" viewBox="0 0 140 140" role="img" aria-label="AI News brief delivery progress">
+                  <circle class="ring-track" cx="70" cy="70" r="58" />
+                  <circle class="ring-fill" id="ainRingFill" cx="70" cy="70" r="58" transform="rotate(-90 70 70)" />
                 </svg>
+                <div class="ring-center">
+                  <strong id="ainRingLabel">Day 1</strong>
+                  <span id="ainRingSub">of 5</span>
+                </div>
               </div>
-              <div class="ain-status-copy">
-                <span class="mini-pill" id="ainPlatformPill">AI News Agent · AIN-0001</span>
-                <h2 id="ainStatusTitle">Day 1 of 5 · Active</h2>
-                <p id="ainStatusNote">3 news items per day · 07:00 MYT · 5 days.</p>
+              <span class="webhook-badge is-ok" id="ainStatusBadge">
+                <span class="webhook-dot" aria-hidden="true"></span>
+                <span class="webhook-text" id="ainStatusTitle">Active · Day 1 of 5</span>
+              </span>
+              <p class="ring-hint" id="ainRingNote">AIN-0001 · 3 news / day · 07:00 MYT</p>
+              <div class="ain-ring-actions">
                 <button type="button" class="btn btn-ghost ain-restart" data-open-ainews>Start Another Brief</button>
               </div>
             </div>
@@ -3709,16 +3725,16 @@
 
   <div class="toast-root" id="toastRoot" role="status" aria-live="polite"></div>
 
-  <script defer src="config.js?v=79"></script>
-  <script defer src="app.js?v=79"></script>
-  <script defer src="workers/dividend-radar.js?v=79"></script>
-  <script defer src="workers/gold-tracker.js?v=79"></script>
-  <script defer src="workers/audio-intel.js?v=79"></script>
-  <script defer src="workers/packaging-qc.js?v=79"></script>
-  <script defer src="workers/shopee-radar.js?v=79"></script>
-  <script defer src="workers/ai-news.js?v=79"></script>
-  <script defer src="workers/activity-filter.js?v=79"></script>
-  <script defer src="workers/account-page.js?v=79"></script>
-  <script defer src="workers/contact-page.js?v=79"></script>
+  <script defer src="config.js?v=80"></script>
+  <script defer src="app.js?v=80"></script>
+  <script defer src="workers/dividend-radar.js?v=80"></script>
+  <script defer src="workers/gold-tracker.js?v=80"></script>
+  <script defer src="workers/audio-intel.js?v=80"></script>
+  <script defer src="workers/packaging-qc.js?v=80"></script>
+  <script defer src="workers/shopee-radar.js?v=80"></script>
+  <script defer src="workers/ai-news.js?v=80"></script>
+  <script defer src="workers/activity-filter.js?v=80"></script>
+  <script defer src="workers/account-page.js?v=80"></script>
+  <script defer src="workers/contact-page.js?v=80"></script>
 </body>
 </html>

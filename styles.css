@@ -14896,80 +14896,16 @@ body[data-contact-style="contact2"] .contact-page input.is-locked:disabled {
   color: #4338ca;
 }
 
-/* --- Results: status ring card ---------------------------------------- */
-#view-ai-news-results .ain-status-card {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 12px;
-  background: linear-gradient(160deg, #f8fafc, #eef2ff);
-  border: 1px solid #dbeafe;
-}
-
-.ain-ring-wrap {
-  width: 132px;
-  height: 132px;
-  max-width: 100%;
-  margin: 4px auto 0;
-}
-
-.ain-ring {
-  width: 100%;
-  height: 100%;
-  display: block;
-}
-
-.ain-ring-track {
-  fill: none;
-  stroke: #e2e8f0;
-  stroke-width: 10;
-}
-
-.ain-ring-fill {
-  fill: none;
-  stroke: #22c55e;
-  stroke-width: 10;
-  stroke-linecap: round;
-  transition: stroke-dashoffset 0.45s ease, stroke 0.3s ease;
-}
-
-.ain-ring-label {
-  font-size: 22px;
-  font-weight: 800;
-  fill: #0f172a;
-  font-family: inherit;
-}
-
-.ain-ring-sub {
-  font-size: 11px;
-  font-weight: 650;
-  fill: #64748b;
-  font-family: inherit;
-}
-
-.ain-status-copy {
-  display: flex;
-  flex-direction: column;
+/* --- Results: canonical dark-glass ring card (Lead Scraper template) --- */
+.ain-ring-actions {
+  display: grid;
   gap: 8px;
   width: 100%;
+  margin-top: 4px;
 }
 
-.ain-status-copy h2 {
-  margin: 0;
-  font-size: 1.12rem;
-  color: #0f172a;
-  letter-spacing: -0.01em;
-}
-
-.ain-status-copy p {
-  margin: 0;
-  font-size: 0.84rem;
-  line-height: 1.5;
-  color: #475569;
-}
-
-/* High-contrast ghost button on the light status card */
-#view-ai-news-results .ain-status-card .btn-ghost,
+/* High-contrast secondary CTA on the dark glass card */
+#view-ai-news-results .ring-card .btn-ghost,
 .btn-ghost.ain-restart {
   margin-top: 6px;
   color: #0f172a;
@@ -14978,7 +14914,7 @@ body[data-contact-style="contact2"] .contact-page input.is-locked:disabled {
   font-weight: 650;
 }
 
-#view-ai-news-results .ain-status-card .btn-ghost:hover,
+#view-ai-news-results .ring-card .btn-ghost:hover,
 .btn-ghost.ain-restart:hover {
   color: #0f172a;
   background: #f1f5f9;
@@ -15257,4 +15193,83 @@ body[data-contact-style="contact2"] .contact-page input.is-locked:disabled {
   .calc-strip .calc-value {
     font-size: 1.05rem;
   }
+}
+
+/* ======================================================================
+   47. CANONICAL DARK-GLASS RING CARD (every *-results view)
+   Mirrors the Lead Scraper (#view-scraper-results) template: dark navy
+   translucent card, crisp white ring metric, dark-glass status pill and
+   muted slate note. No white cards, no washed-out pills.
+   ====================================================================== */
+
+.ring-card {
+  background: rgba(15, 23, 42, 0.55);
+  border: 1px solid rgba(148, 163, 184, 0.16);
+  border-radius: 20px;
+  color: #e2e8f0;
+}
+
+.ring-card .ring-center strong {
+  color: #ffffff;
+}
+
+.ring-card .ring-center span {
+  color: #94a3b8;
+}
+
+/* Dark-glass status pill with a crisp #f8fafc label + status dot */
+.ring-card .webhook-badge {
+  background: rgba(148, 163, 184, 0.14);
+  border-color: rgba(148, 163, 184, 0.24);
+  color: #f8fafc;
+  font-weight: 700;
+}
+
+.ring-card .webhook-badge.is-ok .webhook-dot {
+  background: #34d399;
+}
+
+.ring-card .webhook-badge.is-fail .webhook-dot,
+.ring-card .webhook-badge.is-pending .webhook-dot {
+  background: #fbbf24;
+}
+
+.ring-card .ring-hint,
+.ring-card .ring-email {
+  color: #94a3b8;
+}
+
+/* Gold keeps its spot price as the big ring metric */
+.gold-ring-card {
+  align-items: center;
+  gap: 10px;
+}
+
+.gold-ring-card .gold-hero-label {
+  align-self: center;
+}
+
+.gold-ring-card .ring-center strong {
+  font-size: 1.5rem;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+}
+
+.gold-ring-card .gold-change {
+  background: rgba(148, 163, 184, 0.18);
+  color: #e2e8f0;
+}
+
+.gold-ring-card .gold-change.is-up {
+  background: rgba(16, 185, 129, 0.2);
+  color: #6ee7b7;
+}
+
+.gold-ring-card .gold-change.is-down {
+  background: rgba(248, 113, 113, 0.2);
+  color: #fca5a5;
+}
+
+.gold-ring-card .ain-ring-actions {
+  width: 100%;
 }
