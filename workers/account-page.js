@@ -25,6 +25,7 @@
   var LOGOUT_ALL_URL =
     CFG.logoutAllUrl || CFG.AUTH_LOGOUT_ALL_URL || API_BASE + '/auth/logout-all';
   var UPDATE_PROFILE_URL = CFG.updateProfileUrl || API_BASE + '/account/profile';
+  var HISTORY_URL = API_BASE + '/account/history';
   var TAB_KEY = 'lw_account_tab_v1';
   var ACTIVITY_PAGE_SIZE = 5;
 
@@ -75,6 +76,98 @@
     ['dividendJob', 'Dividend & Ex-Date Radar']
   ];
 
+  /* Exact history keys consumed by app.js renderHistory()/paintHistory().
+     Keep aliases in the same order so Account → Activity matches My Activity. */
+  var WORKER_HISTORY_KEYS = [
+    {
+      name: 'Stock Brief',
+      keys: [
+        'stock_brief',
+        'stock_briefs',
+        'subscriptions',
+        'stock_subscriptions',
+        'stock_history',
+        'briefs',
+        'stock'
+      ]
+    },
+    {
+      name: 'B2B Lead Scraper',
+      keys: [
+        'b2b_lead_scraper',
+        'jobs',
+        'scraper_jobs',
+        'lead_jobs',
+        'b2b',
+        'b2b_jobs',
+        'scrapes'
+      ]
+    },
+    {
+      name: 'Invoice OCR',
+      keys: ['invoice_ocr', 'invoice_jobs', 'invoice_history', 'invoices', 'invoice']
+    },
+    {
+      name: 'Website & Email Lead Enricher',
+      keys: [
+        'lead_enricher',
+        'lead_enricher_jobs',
+        'enricher_jobs',
+        'enricher',
+        'enrichment_jobs'
+      ]
+    },
+    {
+      name: 'Competitor Review Miner',
+      keys: [
+        'review_miner',
+        'review_miner_jobs',
+        'review_jobs',
+        'review',
+        'battlecards'
+      ]
+    },
+    {
+      name: 'Property Deal Sniper',
+      keys: [
+        'property_scout',
+        'property_scout_jobs',
+        'property_jobs',
+        'property',
+        'deals'
+      ]
+    },
+    {
+      name: 'Competitor Change Tracker',
+      keys: [
+        'competitor_tracker',
+        'competitor_tracker_jobs',
+        'competitor_trackers',
+        'tracker_jobs',
+        'tracker',
+        'watches'
+      ]
+    },
+    {
+      name: 'Website Watchdog',
+      keys: [
+        'site_watchdog',
+        'site_watchdogs',
+        'website_watchdog',
+        'watchdog_jobs',
+        'watchdog'
+      ]
+    },
+    {
+      name: 'Dividend & Ex-Date Radar',
+      keys: ['dividend_radar', 'dividend_radars', 'dividend_jobs', 'dividends']
+    },
+    { name: 'Gold Price & News Brief', keys: ['gold_tracker'] },
+    { name: 'Audio-to-Intel', keys: ['audio_intel'] },
+    { name: 'Packaging & Shelf QC', keys: ['packaging_qc'] },
+    { name: 'Shopee Price Radar', keys: ['shopee_radar'] }
+  ];
+
   var state = {
     data: null,
     tab: 'profile',
@@ -82,6 +175,11 @@
     error: '',
     avatarId: 'mochi-circle',
     requestSeq: 0,
+    historyItems: [],
+    historyLoading: false,
+    historyError: '',
+    historyLoaded: false,
+    historyRequestSeq: 0,
     activityFilter: 'all',
     activityFrom: '',
     activityTo: '',
@@ -402,6 +500,8 @@
       if (!job.job_id && !job.status) return;
       items.push({
         id: job.job_id || job.run_id || '',
+        display_id: job.job_id || job.run_id || '',
+        worker_name: entry[1],
         title: entry[1],
         detail: job.file_name || job.url || job.website || job.email || '',
         status: job.status || job.state || 'queued',
@@ -418,62 +518,152 @@
     return items;
   }
 
-  function normalizeActivityRow(item) {
+  var WORKER_NAME_MAP = {
+    stock: 'Stock Brief',
+    stock_brief: 'Stock Brief',
+    stock_briefs: 'Stock Brief',
+    subscriptions: 'Stock Brief',
+    b2b: 'B2B Lead Scraper',
+    b2b_lead_scraper: 'B2B Lead Scraper',
+    jobs: 'B2B Lead Scraper',
+    scraper: 'B2B Lead Scraper',
+    lead_scraper: 'B2B Lead Scraper',
+    invoice: 'Invoice OCR',
+    invoice_ocr: 'Invoice OCR',
+    enricher: 'Website & Email Lead Enricher',
+    lead_enricher: 'Website & Email Lead Enricher',
+    enrichment: 'Website & Email Lead Enricher',
+    review: 'Competitor Review Miner',
+    review_miner: 'Competitor Review Miner',
+    property: 'Property Deal Sniper',
+    property_scout: 'Property Deal Sniper',
+    tracker: 'Competitor Change Tracker',
+    competitor_tracker: 'Competitor Change Tracker',
+    watchdog: 'Website Watchdog',
+    site_watchdog: 'Website Watchdog',
+    dividend: 'Dividend & Ex-Date Radar',
+    dividend_radar: 'Dividend & Ex-Date Radar',
+    gold: 'Gold Price & News Brief',
+    gold_tracker: 'Gold Price & News Brief',
+    audio: 'Audio-to-Intel',
+    audio_intel: 'Audio-to-Intel',
+    packaging: 'Packaging & Shelf QC',
+    packaging_qc: 'Packaging & Shelf QC',
+    shopee: 'Shopee Price Radar',
+    shopee_radar: 'Shopee Price Radar'
+  };
+
+  function stringValue(value) {
+    if (Array.isArray(value)) return value.join(' · ');
+    if (value === null || value === undefined) return '';
+    if (typeof value === 'object') return '';
+    return String(value);
+  }
+
+  function canonicalWorkerName(raw, fallback) {
+    var value = stringValue(raw || fallback || '');
+    if (!value) return '';
+    var key = value.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '');
+    return WORKER_NAME_MAP[key] || value;
+  }
+
+  function normalizeActivityRow(item, fallbackWorker) {
     if (typeof item === 'string') {
-      return { id: '', title: item, detail: '', status: '', at: '' };
+      return {
+        id: '',
+        display_id: '',
+        worker_name: fallbackWorker || '',
+        title: item,
+        detail: '',
+        subtitle: '',
+        status: '',
+        at: '',
+        created_at: ''
+      };
     }
     item = item || {};
-    var title =
-      item.title ||
-      item.label ||
-      item.agent_name ||
-      item.agent ||
-      item.worker ||
-      item.name ||
-      item.action ||
-      item.type ||
-      item.description ||
-      item.message ||
-      'Activity';
-    return {
-      id: item.id || item.run_id || item.job_id || '',
-      title: title,
-      detail: item.detail || item.description || item.message || '',
-      status: item.status || item.state || item.run_status || '',
-      at:
-        item.at ||
-        item.timestamp ||
-        item.created_at ||
-        item.occurred_at ||
-        item.started_at ||
-        item.completed_at ||
-        item.updated_at ||
-        item.date ||
+    var worker = canonicalWorkerName(
+      item.worker_name ||
+        item.agent_name ||
+        item.agent ||
+        item.worker ||
+        item.worker_id ||
+        item.agent_id ||
+        item.type ||
+        item.kind,
+      fallbackWorker
+    );
+    var displayId = stringValue(
+      item.display_id || item.id || item.run_id || item.job_id || ''
+    );
+    var subtitle = stringValue(
+      item.subtitle ||
+        item.summary ||
+        item.description ||
+        item.detail ||
+        item.message ||
+        item.file_name ||
+        item.url ||
+        item.website ||
+        item.tickers ||
+        item.watchlist ||
         ''
+    );
+    var title =
+      worker ||
+      stringValue(item.title || item.label || item.name || item.action || 'LiteWork run');
+    var at =
+      item.created_at ||
+      item.started_at ||
+      item.updated_at ||
+      item.completed_at ||
+      item.timestamp ||
+      item.at ||
+      item.date ||
+      '';
+
+    var detailParts = [];
+    if (displayId && displayId !== title && detailParts.indexOf(displayId) === -1) {
+      detailParts.push(displayId);
+    }
+    if (subtitle && detailParts.indexOf(subtitle) === -1) detailParts.push(subtitle);
+
+    return {
+      id: displayId,
+      display_id: displayId,
+      worker_name: worker,
+      title: title,
+      detail: detailParts.join(' · '),
+      subtitle: subtitle,
+      status: stringValue(item.status || item.state || item.run_status || ''),
+      at: at,
+      created_at: at
     };
   }
 
-  /* Merge backend recent activity + all-run history + local worker state,
-     then sort newest-first. Pagination is applied later. */
-  function activityItems(data) {
-    var merged = [];
-    function add(list) {
-      if (!Array.isArray(list)) return;
-      list.forEach(function (item) {
-        if (item) merged.push(normalizeActivityRow(item));
-      });
+  function activityKey(item) {
+    if (item.display_id) {
+      return 'd:' + String(item.worker_name || '') + '|' + String(item.display_id);
     }
+    if (item.id) return 'i:' + String(item.id);
+    return (
+      's:' +
+      String(item.worker_name || '') +
+      '|' +
+      String(item.title || '') +
+      '|' +
+      String(item.at || '') +
+      '|' +
+      String(item.detail || '')
+    );
+  }
 
-    add(data.recent_activity);
-    add(data.runs);
-    add(compactRecentFromState());
-
+  function dedupeAndSortActivity(items) {
     var seen = {};
     var unique = [];
-    merged.forEach(function (item) {
-      var key = item.id
-        ? 'id:' + item.id
-        : String(item.title) + '|' + String(item.at);
+    items.forEach(function (item) {
+      if (!item) return;
+      var key = activityKey(item);
       if (seen[key]) return;
       seen[key] = true;
       unique.push(item);
@@ -486,6 +676,91 @@
     });
 
     return unique;
+  }
+
+  /* Mirrors app.js historySource(): unwrap { data: {...} } payloads. */
+  function historySource(body) {
+    if (
+      body &&
+      typeof body === 'object' &&
+      body.data &&
+      typeof body.data === 'object' &&
+      !Array.isArray(body.data)
+    ) {
+      return body.data;
+    }
+    return body && typeof body === 'object' ? body : {};
+  }
+
+  /* Aggregate every exact array key that app.js paintHistory()/renderHistory()
+     consumes for all 13 workers, plus combined history/records/runs/items. */
+  function collectHistoryRuns(body) {
+    var source = historySource(body);
+    var groups = [];
+
+    if (Array.isArray(body)) groups.push({ items: body, worker: '' });
+    if (Array.isArray(source)) groups.push({ items: source, worker: '' });
+    if (body && body.data && Array.isArray(body.data)) {
+      groups.push({ items: body.data, worker: '' });
+    }
+
+    WORKER_HISTORY_KEYS.forEach(function (definition) {
+      definition.keys.forEach(function (key) {
+        if (Array.isArray(source[key])) {
+          groups.push({ items: source[key], worker: definition.name });
+        }
+      });
+    });
+
+    ['history', 'records', 'runs', 'items'].forEach(function (key) {
+      if (Array.isArray(source[key])) groups.push({ items: source[key], worker: '' });
+    });
+
+    var merged = [];
+    groups.forEach(function (group) {
+      group.items.forEach(function (item) {
+        if (item) merged.push(normalizeActivityRow(item, group.worker));
+      });
+    });
+
+    return dedupeAndSortActivity(merged);
+  }
+
+  /* Merge /auth/me recent+runs, the full /account/history payload, and local
+     worker state. Pagination is applied later. */
+  function activityItems(data) {
+    var merged = [];
+
+    function addRaw(list) {
+      if (!Array.isArray(list)) return;
+      list.forEach(function (item) {
+        if (item) merged.push(normalizeActivityRow(item));
+      });
+    }
+
+    function addReady(list) {
+      if (!Array.isArray(list)) return;
+      list.forEach(function (item) {
+        if (item) merged.push(item);
+      });
+    }
+
+    addRaw(data.recent_activity);
+    addRaw(data.runs);
+    addReady(state.historyItems);
+    addRaw(compactRecentFromState());
+
+    return dedupeAndSortActivity(merged);
+  }
+
+  function isActiveRun(item) {
+    var s = String((item && item.status) || '').toLowerCase();
+    if (/expired|completed|complete|ended|failed|error|cancelled|canceled|\bdone\b/.test(s)) {
+      return false;
+    }
+    return /active|running|processing|queued|starting|pending|healthy|warning|\bdown\b|live|tracking|scheduled/.test(
+      s
+    );
   }
 
   function filterActivityByDate(items) {
@@ -553,20 +828,18 @@
   }
 
   function summaryStats(data) {
-    var s = LW.state || {};
-    var now = Date.now();
-    var subs = Array.isArray(s.subscriptions) ? s.subscriptions : [];
-    var activeSubs = subs.filter(function (sub) {
-      return sub && sub.expiresAt && new Date(sub.expiresAt).getTime() > now;
-    });
+    var merged = activityItems(data);
+    var computedActive = merged.filter(isActiveRun).length;
+    var fallbackActive =
+      data.active_watches === null ? 0 : Number(data.active_watches) || 0;
 
-    var activeWatches =
-      data.active_watches === null ? activeSubs.length : data.active_watches;
-    var totalRuns =
-      data.total_runs === null ? activityItems(data).length : data.total_runs;
+    var totalRuns = merged.length;
+    if (!state.historyLoaded && data.total_runs !== null) {
+      totalRuns = Math.max(totalRuns, Number(data.total_runs) || 0);
+    }
 
     return {
-      activeWatches: activeWatches,
+      activeWatches: computedActive > 0 ? computedActive : fallbackActive,
       totalRuns: totalRuns,
       credits: data.credits
     };
@@ -1670,7 +1943,56 @@
   }
 
   /* --------------------------------------------------------------- loading */
+  function resetAccountData() {
+    state.data = null;
+    state.historyItems = [];
+    state.historyLoaded = false;
+    state.historyLoading = false;
+    state.historyError = '';
+    state.avatarId = 'mochi-circle';
+    state.activityPage = 1;
+    state.requestSeq += 1;
+    state.historyRequestSeq += 1;
+  }
+
+  function loadHistory() {
+    var seq = (state.historyRequestSeq += 1);
+    state.historyLoading = true;
+    state.historyError = '';
+    if (state.data) render();
+
+    return LW.apiFetch(HISTORY_URL, { method: 'GET' }, 25000)
+      .then(function (response) {
+        return readJson(response).then(function (body) {
+          if (seq !== state.historyRequestSeq) return false;
+
+          if (response.status === 401) {
+            handleSignedOut();
+            return false;
+          }
+          if (!response.ok || (body && body.ok === false)) {
+            throw requestError(response, body, 'Could not load your run history.');
+          }
+
+          state.historyItems = collectHistoryRuns(body);
+          state.historyLoaded = true;
+          state.historyLoading = false;
+          state.historyError = '';
+          if (state.data) render();
+          return true;
+        });
+      })
+      .catch(function (err) {
+        if (seq !== state.historyRequestSeq) return false;
+        state.historyLoading = false;
+        state.historyError = friendlyError(err);
+        if (state.data) render();
+        return false;
+      });
+  }
+
   function handleSignedOut() {
+    resetAccountData();
     if (LW.navigate) LW.navigate('#home');
     window.setTimeout(function () {
       if (LW.openAuthModal) {
@@ -1716,6 +2038,7 @@
           }
 
           render();
+          loadHistory();
           return true;
         });
       })
@@ -1743,6 +2066,7 @@
     if (state.loading && !state.data) return;
 
     if (!LW.isLoggedIn() && !LW.getToken()) {
+      resetAccountData();
       if (LW.navigate) LW.navigate('#home');
       window.setTimeout(function () {
         if (LW.openAuthModal) {

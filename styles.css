@@ -12730,6 +12730,7 @@ body.is-authed #homeTemplate3 .t3-btn-guest {
 
 .account-page .account-profile-card {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 18px;
 }
 
@@ -13425,7 +13426,14 @@ body.is-authed #homeTemplate3 .t3-btn-guest {
 /* ---- Profile summary rows --------------------------------------------- */
 .profile-summary-list {
   display: grid;
-  border-top: 1px solid #e2e8f0;
+  width: 100%;
+  max-width: 100%;
+  box-sizing: border-box;
+  margin-top: 16px;
+  border: 1px solid #e2e8f0;
+  border-radius: 14px;
+  background: #f8fafc;
+  overflow: hidden;
 }
 
 .summary-row {
@@ -13434,12 +13442,13 @@ body.is-authed #homeTemplate3 .t3-btn-guest {
   justify-content: space-between;
   gap: 14px;
   min-width: 0;
-  padding: 11px 0;
+  padding: 13px 16px;
   border-bottom: 1px solid #e2e8f0;
 }
 
+.summary-row:last-child,
 .summary-row:last-of-type {
-  border-bottom: 0;
+  border-bottom: none;
 }
 
 .summary-label {
@@ -13478,7 +13487,7 @@ body.is-authed #homeTemplate3 .t3-btn-guest {
 }
 
 .profile-summary-list .form-error {
-  margin: 0 0 10px;
+  margin: 0 16px 10px;
 }
 
 .account-inline-edit {
@@ -13895,6 +13904,18 @@ body.is-authed #homeTemplate3 .t3-btn-guest {
 
   .account-billing-cta {
     width: 100%;
+  }
+}
+
+@media (max-width: 480px) {
+  .summary-row {
+    gap: 6px;
+  }
+
+  .summary-value,
+  .summary-value--email {
+    gap: 6px;
+    word-break: break-word;
   }
 }
 
