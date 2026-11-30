@@ -61,7 +61,28 @@
     'Link'
   ];
 
-  var URL_RE = /^https?:\/\/([a-z0-9-]+\.)?shopee\.(com\.my|sg)([\/?#]|$)/i;
+  /* Official Shopee hosts → market currency. The Shopee mobile app "Share"
+     button produces short links (my.shp.ee / sg.shp.ee / s.shopee.*) that
+     resolve to the same MY/SG market as the desktop store. */
+  var SHOPEE_HOSTS = {
+    'shopee.com.my': 'MYR',
+    'www.shopee.com.my': 'MYR',
+    'my.shp.ee': 'MYR',
+    's.shopee.com.my': 'MYR',
+    'shopee.sg': 'SGD',
+    'www.shopee.sg': 'SGD',
+    'sg.shp.ee': 'SGD',
+    's.shopee.sg': 'SGD'
+  };
+
+  var URL_HELPER_TEXT =
+    'Paste a Shopee MY/SG product or share link (shopee.com.my, shopee.sg, my.shp.ee, sg.shp.ee).';
+
+  var URL_RE = /^[a-z][a-z0-9+.-]*:\/\/([^\/?#\s]+)([\/?#]\S*)?$/i;
+  var URL_IN_TEXT_RE = /https?:\/\/[^\s<>"'`]+/gi;
+  var BARE_URL_RE =
+    /(?:^|\s)((?:www\.)?shopee\.com\.my|(?:www\.)?shopee\.sg|my\.shp\.ee|sg\.shp\.ee|s\.shopee\.com\.my|s\.shopee\.sg)\/[^\s<>"']*/i;
+  var TRAILING_PUNCT_RE = /[)\]}>.,;:!?"'`]+$/;
 
   /* ============================ B. STATE ================================= */
 
@@ -217,10 +238,68 @@
     });
   }
 
+  function hostOf(value) {
+    var text = String(value == null ? '' : value).trim();
+    var match = /^[a-z][a-z0-9+.-]*:\/\/([^\/?#\s]+)/i.exec(text);
+    if (!match) return '';
+    return match[1].toLowerCase().replace(/:\d+$/, '').replace(/\.$/, '');
+  }
+
   function currencyOf(url) {
+    var host = hostOf(url);
+    if (host) {
+      var direct = SHOPEE_HOSTS[host];
+      if (direct) return direct;
+      if (/(^|\.)shopee\.com\.my$/.test(host)) return 'MYR';
+      if (/(^|\.)shopee\.sg$/.test(host)) return 'SGD';
+      return '';
+    }
     var text = String(url || '').toLowerCase();
     if (text.indexOf('shopee.sg') !== -1) return 'SGD';
     if (text.indexOf('shopee.com.my') !== -1) return 'MYR';
+    return '';
+  }
+
+  function marketBadgeText(currency) {
+    if (currency === 'MYR') return 'MY · RM';
+    if (currency === 'SGD') return 'SG · S$';
+    return '';
+  }
+
+  function stripUrlTail(url) {
+    return String(url || '').replace(TRAILING_PUNCT_RE, '');
+  }
+
+  function upgradeShopeeScheme(url) {
+    var text = String(url == null ? '' : url).trim();
+    if (/^http:\/\//i.test(text) && currencyOf(text)) {
+      return 'https://' + text.slice(7);
+    }
+    return text;
+  }
+
+  /* Pull the first https://… URL out of pasted Shopee app share text such as
+     "Check out this item on Shopee! https://my.shp.ee/3q9fsrkp". */
+  function extractShopeeUrl(raw) {
+    var text = String(raw == null ? '' : raw);
+    if (!text) return '';
+
+    var firstUrl = '';
+    URL_IN_TEXT_RE.lastIndex = 0;
+    var match = URL_IN_TEXT_RE.exec(text);
+    while (match) {
+      var candidate = stripUrlTail(match[0]);
+      if (candidate) {
+        if (!firstUrl) firstUrl = candidate;
+        if (currencyOf(candidate)) return upgradeShopeeScheme(candidate);
+      }
+      match = URL_IN_TEXT_RE.exec(text);
+    }
+    if (firstUrl) return upgradeShopeeScheme(firstUrl);
+
+    var bare = BARE_URL_RE.exec(text);
+    if (bare && bare[1]) return 'https://' + stripUrlTail(bare[1]);
+
     return '';
   }
 
@@ -250,7 +329,10 @@
   }
 
   function validShopeeUrl(url) {
-    return URL_RE.test(String(url || '').trim());
+    var text = String(url == null ? '' : url).trim();
+    if (!/^https:\/\//i.test(text)) return false;
+    if (!URL_RE.test(text)) return false;
+    return !!currencyOf(text);
   }
 
   function currentRoute() {
@@ -344,6 +426,7 @@
   function itemRowHtml(item, index) {
     var currency = currencyOf(item.url);
     var symbol = symbolOf(currency);
+    var badgeText = marketBadgeText(currency);
     var placeholder = symbol
       ? symbol + ' 99.00'
       : 'Price after voucher';
@@ -351,11 +434,12 @@
 
     return (
       '<div class="modal-section"><h3>Product ' + (index + 1) + '</h3>' +
+      '<span class="div-region-tag" data-shp-market="' + index + '"' +
+      (badgeText ? '' : ' style="display:none"') + '>' + esc(badgeText) + '</span>' +
       (items.length > 1
         ? '<button type="button" class="btn btn-ghost btn-sm" data-shp-remove="' + index +
           '">Remove</button>'
-        : '<span class="div-region-tag" data-shp-region="' + index + '">' +
-          (currency === 'SGD' ? 'SG' : currency === 'MYR' ? 'MY' : 'MY / SG') + '</span>') +
+        : '') +
       '</div>' +
       '<div class="field"><label for="shpUrl' + index + '">Shopee Product URL</label>' +
       '<input type="url" id="shpUrl' + index + '" data-shp-url="' + index + '" ' +
@@ -397,7 +481,7 @@
       '</div></div>' +
       '<form class="invoice-form" id="shopeeForm" novalidate>' +
       '<div class="modal-section"><h3>1. Shopee products</h3>' +
-      '<span class="fine">1–' + MAX_ITEMS + ' links · Shopee MY & SG</span></div>' +
+      '<span class="fine">1–' + MAX_ITEMS + ' links · ' + esc(URL_HELPER_TEXT) + '</span></div>' +
       '<div id="shpItems"></div>' +
       '<div class="modal-section"><h3></h3>' +
       '<button type="button" class="btn btn-ghost btn-sm" id="shpAddBtn">+ Add Shopee Product</button>' +
@@ -449,22 +533,60 @@
     updateQuote();
   }
 
+  /* Normalise whatever the user typed/pasted into a clean Shopee URL, then
+     refresh the live market badge (MY · RM / SG · S$) and price hint. */
+  function applyItemUrl(index, rawValue, options) {
+    var item = items[index];
+    if (!item) return '';
+    var opts = options || {};
+    var typed = String(rawValue == null ? '' : rawValue);
+    var url = extractShopeeUrl(typed);
+    if (!url) url = opts.trim ? typed.trim() : typed;
+
+    item.url = url;
+
+    var input = $('#shpUrl' + index);
+    if (input && input.value !== url) input.value = url;
+
+    var currency = currencyOf(url);
+    var label = $('[data-shp-currency="' + index + '"]');
+    if (label) label.textContent = symbolOf(currency) || 'auto';
+
+    var badge = $('[data-shp-market="' + index + '"]');
+    if (badge) {
+      var badgeText = marketBadgeText(currency);
+      badge.textContent = badgeText;
+      badge.style.display = badgeText ? '' : 'none';
+    }
+
+    var target = $('#shpTarget' + index);
+    if (target) {
+      target.placeholder = symbolOf(currency)
+        ? symbolOf(currency) + ' 99.00'
+        : 'Price after voucher';
+    }
+
+    if (url) {
+      if (input) input.classList.remove('is-invalid');
+      var error = $('#shpUrlError' + index);
+      if (error) error.textContent = '';
+    }
+
+    updateQuote();
+    return url;
+  }
+
   function syncItemInputs() {
     $$('[data-shp-url]').forEach(function (input) {
-      input.addEventListener('input', function () {
-        var index = Number(input.getAttribute('data-shp-url'));
-        if (!items[index]) return;
-        items[index].url = input.value;
-        var currency = currencyOf(input.value);
-        var label = $('[data-shp-currency="' + index + '"]');
-        if (label) label.textContent = symbolOf(currency) || 'auto';
-        var target = $('#shpTarget' + index);
-        if (target) {
-          target.placeholder = symbolOf(currency)
-            ? symbolOf(currency) + ' 99.00'
-            : 'Price after voucher';
-        }
-        updateQuote();
+      var index = Number(input.getAttribute('data-shp-url'));
+      if (!items[index]) return;
+      var commit = function () {
+        applyItemUrl(index, input.value);
+      };
+      input.addEventListener('input', commit);
+      input.addEventListener('blur', commit);
+      input.addEventListener('paste', function () {
+        window.setTimeout(commit, 0);
       });
     });
     $$('[data-shp-target]').forEach(function (input) {
@@ -643,7 +765,7 @@
     var payloadItems = [];
     var invalid = false;
     items.forEach(function (item, index) {
-      var url = String(item.url || '').trim();
+      var url = applyItemUrl(index, item.url, { trim: true }) || '';
       if (!url) {
         invalid = true;
         var input = $('#shpUrl' + index);
@@ -653,7 +775,7 @@
       if (!validShopeeUrl(url)) {
         invalid = true;
         var err = $('#shpUrlError' + index);
-        if (err) err.textContent = 'Use a https://shopee.com.my/… or https://shopee.sg/… link.';
+        if (err) err.textContent = URL_HELPER_TEXT;
         var bad = $('#shpUrl' + index);
         if (bad) bad.classList.add('is-invalid');
         return;
