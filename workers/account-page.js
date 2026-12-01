@@ -169,6 +169,10 @@
     {
       name: 'AI News Agent',
       keys: ['social_radar', 'social_radars', 'ai_news', 'ai_news_jobs']
+    },
+    {
+      name: 'Smart Job & Freelance Gig Match Radar',
+      keys: ['job_radar', 'job_radars', 'job_radar_jobs']
     }
   ];
 
@@ -560,7 +564,10 @@
     ai_news_agent: 'AI News Agent',
     social: 'AI News Agent',
     social_radar: 'AI News Agent',
-    social_radars: 'AI News Agent'
+    social_radars: 'AI News Agent',
+    job: 'Smart Job & Freelance Gig Match Radar',
+    job_radar: 'Smart Job & Freelance Gig Match Radar',
+    job_radars: 'Smart Job & Freelance Gig Match Radar'
   };
 
   function stringValue(value) {

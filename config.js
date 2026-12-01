@@ -665,6 +665,17 @@ window.CONFIG = {
   aiNewsStartUrl:
     'https://n8n.20.205.96.122.sslip.io/webhook/social-radar-start',
 
+  /* --- Smart Job & Freelance Gig Match Radar (15th live worker) -----------
+     Upload CV or paste summary once; get 3 or 5 CV-scored remote/MY/SG job &
+     freelance matches every morning at 07:30 MYT for 5 days.
+        · 3 matches / day · 5 days = 5 credits (default)
+        · 5 matches / day · 5 days = 8 credits
+     Implemented in workers/job-radar.js. */
+  JOB_RADAR_AGENT_ID: 'job-radar',
+  JOB_RADAR_AGENT_NAME: 'Smart Job & Freelance Gig Match Radar',
+  jobRadarStartUrl:
+    'https://n8n.20.205.96.122.sslip.io/webhook/job-radar-start',
+
   /* The 21 fixed MY/SG summary fields written to Sheet 1 of the .xlsx.
      Sheet 2 holds the itemized line items for every invoice. */
   INVOICE_OCR_COLUMNS: [

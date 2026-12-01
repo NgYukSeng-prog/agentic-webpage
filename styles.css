@@ -15273,3 +15273,333 @@ body[data-contact-style="contact2"] .contact-page input.is-locked:disabled {
 .gold-ring-card .ain-ring-actions {
   width: 100%;
 }
+
+/* ======================================================================
+   SMART JOB & FREELANCE GIG MATCH RADAR (WORKER #15 · workers/job-radar.js)
+   ====================================================================== */
+.jr-modal-head {
+  padding-right: 40px;
+}
+
+.jr-modal-head .modal-title {
+  margin: 0 0 6px;
+}
+
+.jr-cv-tabs {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.jr-cv-tab {
+  appearance: none;
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 1.5px solid var(--slate-200);
+  background: #f8fafc;
+  color: var(--slate-600);
+  font: inherit;
+  font-size: 0.84rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: border-color 0.16s ease, background 0.16s ease, color 0.16s ease;
+}
+
+.jr-cv-tab.is-active {
+  border-color: #6366f1;
+  background: #eef2ff;
+  color: #3730a3;
+}
+
+.jr-dropzone {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 20px 16px;
+  margin-bottom: 10px;
+  border-radius: 14px;
+  border: 1.5px dashed #cbd5e1;
+  background: #f8fafc;
+  text-align: center;
+  cursor: pointer;
+  transition: border-color 0.16s ease, background 0.16s ease;
+}
+
+.jr-dropzone:hover,
+.jr-dropzone.is-dragover {
+  border-color: #6366f1;
+  background: #eef2ff;
+}
+
+.jr-drop-title {
+  font-size: 0.88rem;
+  color: var(--slate-800);
+}
+
+.jr-drop-sub {
+  font-size: 0.76rem;
+  color: var(--slate-500);
+}
+
+.jr-file-chip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 12px;
+  margin-bottom: 12px;
+  border-radius: 10px;
+  background: #ecfdf5;
+  border: 1px solid #a7f3d0;
+  color: #065f46;
+  font-size: 0.82rem;
+  font-weight: 650;
+}
+
+.jr-textarea {
+  width: 100%;
+  min-height: 110px;
+  padding: 12px 14px;
+  border: 1.5px solid var(--slate-200);
+  border-radius: 12px;
+  background: #ffffff;
+  color: var(--slate-900);
+  font: inherit;
+  font-size: 16px;
+  line-height: 1.5;
+  resize: vertical;
+  -webkit-user-select: text;
+  user-select: text;
+}
+
+.jr-textarea:focus {
+  outline: none;
+  border-color: #6366f1;
+  box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.16);
+}
+
+.jr-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.jr-chip-check {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  font-size: 0.7rem;
+  font-weight: 800;
+  line-height: 1;
+  background: rgba(148, 163, 184, 0.22);
+  color: transparent;
+  flex: 0 0 auto;
+}
+
+.jr-chip.is-active .jr-chip-check {
+  background: #4f46e5;
+  color: #ffffff;
+}
+
+.jr-pill-group {
+  display: grid;
+  gap: 8px;
+  margin-bottom: 14px;
+}
+
+.jr-pill-label {
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--slate-600);
+}
+
+.jr-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+
+/* Dark-glass left ring card on #view-job-results */
+.jr-ring-card {
+  background: rgba(15, 23, 42, 0.55);
+  border: 1px solid rgba(148, 163, 184, 0.22);
+}
+
+.jr-ring-card .ring-center strong {
+  color: #ffffff;
+  font-size: 1.85rem;
+}
+
+.jr-ring-card .jr-restart {
+  width: 100%;
+  background: rgba(255, 255, 255, 0.08);
+  border-color: rgba(255, 255, 255, 0.22);
+  color: #f8fafc;
+}
+
+.jr-ring-card .jr-restart:hover {
+  background: rgba(255, 255, 255, 0.14);
+}
+
+/* High-contrast .btn-ghost on white right card */
+#view-job-results .job-card .jr-card-ghost {
+  color: #0f172a;
+  background: #ffffff;
+  border: 1px solid #cbd5e1;
+  font-weight: 650;
+}
+
+#view-job-results .job-card .jr-card-ghost:hover {
+  color: #0f172a;
+  background: #f1f5f9;
+  border-color: #94a3b8;
+}
+
+/* Match cards grid */
+.jr-match-grid {
+  display: grid;
+  gap: 14px;
+}
+
+.jr-match-card {
+  padding: 18px 20px;
+  border-radius: 16px;
+  background: #f8fafc;
+  border: 1px solid var(--slate-200);
+  display: grid;
+  gap: 10px;
+}
+
+.jr-match-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.jr-match-title {
+  margin: 0;
+  font-size: 1.04rem;
+  font-weight: 760;
+  color: var(--slate-900);
+}
+
+.jr-match-sub {
+  margin: 3px 0 0;
+  font-size: 0.84rem;
+  color: var(--slate-500);
+}
+
+.jr-score-pill {
+  font-size: 0.76rem;
+  padding: 4px 11px;
+}
+
+.jr-salary-row {
+  font-size: 0.86rem;
+  color: var(--slate-600);
+}
+
+.jr-salary-row strong {
+  color: var(--slate-900);
+}
+
+.jr-why {
+  font-size: 0.84rem;
+  color: var(--slate-700);
+}
+
+.jr-why strong {
+  display: block;
+  margin-bottom: 4px;
+  color: var(--slate-900);
+}
+
+.jr-why ul {
+  margin: 0;
+  padding-left: 18px;
+  list-style: disc;
+  display: grid;
+  gap: 3px;
+}
+
+.jr-skill-tip {
+  margin: 0;
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: #eef2ff;
+  color: #3730a3;
+  font-size: 0.82rem;
+}
+
+.jr-intro-box {
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: #ffffff;
+  border: 1px solid var(--slate-200);
+}
+
+.jr-intro-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 6px;
+  font-size: 0.74rem;
+  font-weight: 750;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--slate-500);
+}
+
+.jr-copy-btn {
+  color: #0f172a;
+  background: #ffffff;
+  border: 1px solid #cbd5e1;
+  font-size: 0.76rem;
+  padding: 5px 11px;
+}
+
+.jr-copy-btn:hover {
+  background: #f1f5f9;
+}
+
+.jr-copy-btn.is-copied {
+  background: #ecfdf5;
+  border-color: #a7f3d0;
+  color: #065f46;
+}
+
+.jr-intro-text {
+  margin: 0;
+  font-size: 0.84rem;
+  line-height: 1.55;
+  color: var(--slate-800);
+  white-space: pre-line;
+}
+
+.jr-match-foot {
+  display: flex;
+  justify-content: flex-end;
+}
+
+@media (max-width: 640px) {
+  .jr-cv-tabs {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .jr-match-card {
+    padding: 14px;
+  }
+
+  .jr-match-foot .btn {
+    width: 100%;
+  }
+}

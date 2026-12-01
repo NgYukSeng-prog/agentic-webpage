@@ -721,7 +721,7 @@
 
   const TITLES = {
     home: 'LiteWork — Your Low-Cost AI Workforce',
-    agents: 'AI Agents — 14 Live Workers, One Credit Wallet',
+    agents: 'AI Agents — 15 Live Workers, One Credit Wallet',
     account: 'Account Settings · LiteWork',
     plans: 'My Activity · LiteWork',
     'audio-results': 'Audio-to-Intel — LiteWork',
@@ -740,6 +740,7 @@
     'dividend-results': 'Dividend & Ex-Date Radar — LiteWork',
     'gold-results': 'Gold Price & News Brief — LiteWork',
     'ai-news-results': 'AI News Agent — LiteWork',
+    'job-results': 'Smart Job & Freelance Gig Match Radar — LiteWork',
     success: 'Subscription Confirmed — LiteWork'
   };
 
@@ -3117,6 +3118,7 @@
     'dividend-results',
     'gold-results',
     'ai-news-results',
+    'job-results',
     'audio-results',
     'packaging-results',
     'shopee-results',
@@ -3152,7 +3154,8 @@
         route === 'watchdog-results' ||
         route === 'dividend-results' ||
         route === 'gold-results' ||
-        route === 'ai-news-results';
+        route === 'ai-news-results' ||
+        route === 'job-results';
       const active = r === route || (agentRoutes && r === 'agents');
       link.classList.toggle('is-active', active);
       if (active) link.setAttribute('aria-current', 'page');
@@ -3203,6 +3206,7 @@
     if (route === 'dividend-results' && window.renderDividendResults) window.renderDividendResults();
     if (route === 'gold-results' && window.renderGoldResults) window.renderGoldResults();
     if (route === 'ai-news-results' && window.renderAiNewsResults) window.renderAiNewsResults();
+    if (route === 'job-results' && window.renderJobRadarResults) window.renderJobRadarResults();
     if (route === 'audio-results' && window.renderAudioIntelResults) window.renderAudioIntelResults();
     if (route === 'packaging-results' && window.renderPackagingQcResults) window.renderPackagingQcResults();
     if (route === 'shopee-results' && window.renderShopeeResults) window.renderShopeeResults();
@@ -5576,7 +5580,7 @@
       const stock = Number(safe.stock) || 0;
       el.textContent = stock + ' subscription' + (stock === 1 ? '' : 's');
     });
-    ['b2b', 'invoice', 'enricher', 'review', 'property', 'tracker', 'watchdog', 'dividend'].forEach(function (key) {
+    ['b2b', 'invoice', 'enricher', 'review', 'property', 'tracker', 'watchdog', 'dividend', 'job_radar'].forEach(function (key) {
       const count = Number(safe[key]) || 0;
       $$('[data-hist-count-label="' + key + '"]').forEach(function (el) {
         el.textContent =
@@ -5793,7 +5797,7 @@
     $$('[data-hist-count-label="stock"]').forEach(function (el) {
       el.textContent = stockCount + ' subscription' + (stockCount === 1 ? '' : 's');
     });
-    ['b2b', 'invoice', 'enricher', 'review', 'property', 'tracker', 'watchdog', 'dividend'].forEach(function (key) {
+    ['b2b', 'invoice', 'enricher', 'review', 'property', 'tracker', 'watchdog', 'dividend', 'job_radar'].forEach(function (key) {
       $$('[data-hist-count-label="' + key + '"]').forEach(function (el) {
         el.textContent =
           counts[key] + ' ' +
@@ -5908,7 +5912,7 @@
       if (shopeePane) shopeePane.innerHTML = loginCard;
       $$('[data-hist-count]').forEach(function (el) { el.textContent = '0'; });
       $$('[data-hist-count-label="stock"]').forEach(function (el) { el.textContent = '0 subscriptions'; });
-      ['b2b', 'invoice', 'enricher', 'review', 'property', 'tracker', 'watchdog', 'dividend'].forEach(function (key) {
+      ['b2b', 'invoice', 'enricher', 'review', 'property', 'tracker', 'watchdog', 'dividend', 'job_radar'].forEach(function (key) {
         $$('[data-hist-count-label="' + key + '"]').forEach(function (el) {
           el.textContent = key === 'watchdog' ? '0 watches' : key === 'dividend' ? '0 radars' : '0 jobs';
         });
@@ -5963,6 +5967,7 @@
         const dividendRadarList = safeList('dividend_radar');
         const goldTrackerList = safeList('gold_tracker');
         const socialRadarList = safeList('social_radar');
+        const jobRadarList = safeList('job_radar');
         const audioIntelList = safeList('audio_intel');
         const packagingQcList = safeList('packaging_qc');
         const shopeeRadarList = safeList('shopee_radar');
@@ -6006,6 +6011,14 @@
           if (typeof window.renderAiNewsHistory !== 'function') return;
           window.renderAiNewsHistory(
             socialRadarList.length ? { social_radar: socialRadarList } : body
+          );
+        });
+
+        /* Worker #15 (Smart Job & Freelance Gig Match Radar) renders its own pane. */
+        safeHistorySection('job_radar', function () {
+          if (typeof window.renderJobRadarHistory !== 'function') return;
+          window.renderJobRadarHistory(
+            jobRadarList.length ? { job_radar: jobRadarList } : body
           );
         });
 
