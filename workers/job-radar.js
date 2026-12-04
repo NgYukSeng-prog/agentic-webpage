@@ -502,27 +502,51 @@
     syncModalState();
   }
 
-  function addCustomRole() {
+  /* Commit whatever is typed in the custom input (comma-separated). */
+  function commitCustomRoles() {
     var input = $('#jrCustomRole');
-    if (!input) return;
-    var val = String(input.value || '').trim().replace(/\s+/g, ' ');
-    if (!val) return;
-    if (selectedRoles.length >= MAX_ROLES) {
-      setFormError('Maximum ' + MAX_ROLES + ' target role keywords per radar.');
-      return;
-    }
-    var exists = selectedRoles.some(function (r) { return r.toLowerCase() === val.toLowerCase(); });
-    if (exists) {
-      setFormError('“' + val + '” is already selected.');
-      input.value = '';
-      return;
-    }
-    selectedRoles.push(val);
+    if (!input) return 0;
+    var raw = String(input.value || '').trim();
+    if (!raw) return 0;
+
+    var parts = raw
+      .split(',')
+      .map(function (part) {
+        return String(part || '').trim().replace(/\s+/g, ' ');
+      })
+      .filter(function (part) {
+        return !!part;
+      });
+
+    var added = 0;
+    var blocked = false;
+    parts.forEach(function (val) {
+      if (selectedRoles.length >= MAX_ROLES) {
+        blocked = true;
+        return;
+      }
+      var exists = selectedRoles.some(function (r) { return r.toLowerCase() === val.toLowerCase(); });
+      if (exists) return;
+      selectedRoles.push(val);
+      added += 1;
+    });
+
     input.value = '';
-    setFormError('');
-    var wrap = $('#jrRoles');
-    if (wrap) wrap.innerHTML = rolesInnerHtml();
-    syncModalState();
+    if (blocked) {
+      setFormError('Maximum ' + MAX_ROLES + ' target role keywords per radar.');
+    } else {
+      setFormError('');
+    }
+    if (added) {
+      var wrap = $('#jrRoles');
+      if (wrap) wrap.innerHTML = rolesInnerHtml();
+      syncModalState();
+    }
+    return added;
+  }
+
+  function addCustomRole() {
+    commitCustomRoles();
   }
 
   function bindModalEvents() {
@@ -741,6 +765,9 @@
       setFormError('Please paste at least a short CV or skills summary (20+ characters).');
       return;
     }
+    /* Auto-include any role still typed in the custom input. */
+    commitCustomRoles();
+
     if (!selectedRoles.length) {
       setFormError('Select at least 1 target role keyword.');
       return;

@@ -574,28 +574,52 @@
     syncModalState();
   }
 
-  function addCustomKeyword() {
+  /* Commit whatever is typed in the custom input (comma-separated). */
+  function commitCustomKeywords() {
     var input = $('#ainCustomKeyword');
-    if (!input) return;
-    var value = String(input.value || '').trim().replace(/\s+/g, ' ');
-    if (!value) return;
-    if (selectedKeywords.length >= MAX_KEYWORDS) {
-      setFormError('You can track up to ' + MAX_KEYWORDS + ' keywords per brief.');
-      return;
-    }
-    var exists = selectedKeywords.some(function (keyword) {
-      return keyword.toLowerCase() === value.toLowerCase();
+    if (!input) return 0;
+    var raw = String(input.value || '').trim();
+    if (!raw) return 0;
+
+    var parts = raw
+      .split(',')
+      .map(function (part) {
+        return String(part || '').trim().replace(/\s+/g, ' ');
+      })
+      .filter(function (part) {
+        return !!part;
+      });
+
+    var added = 0;
+    var blocked = false;
+    parts.forEach(function (value) {
+      if (selectedKeywords.length >= MAX_KEYWORDS) {
+        blocked = true;
+        return;
+      }
+      var exists = selectedKeywords.some(function (keyword) {
+        return keyword.toLowerCase() === value.toLowerCase();
+      });
+      if (exists) return;
+      selectedKeywords.push(value);
+      added += 1;
     });
-    if (exists) {
-      setFormError('“' + value + '” is already in your keyword list.');
-      input.value = '';
-      return;
-    }
-    selectedKeywords.push(value);
+
     input.value = '';
-    setFormError('');
-    renderChips();
-    syncModalState();
+    if (blocked) {
+      setFormError('You can track up to ' + MAX_KEYWORDS + ' keywords per brief.');
+    } else {
+      setFormError('');
+    }
+    if (added) {
+      renderChips();
+      syncModalState();
+    }
+    return added;
+  }
+
+  function addCustomKeyword() {
+    commitCustomKeywords();
   }
 
   function renderChips() {
@@ -713,6 +737,10 @@
       openSignIn('Your session expired. Log in again to activate the AI News Agent.');
       return;
     }
+
+    /* Auto-include any keyword still typed in the custom input. */
+    commitCustomKeywords();
+
     if (selectedKeywords.length < MIN_KEYWORDS) {
       setFormError('Add at least one keyword (up to ' + MAX_KEYWORDS + ').');
       return;
